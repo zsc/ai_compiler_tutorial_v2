@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>AI编译器技术教程：从原理到实践</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item active" >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">AI编译器技术教程：从原理到实践</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：AI编译器概述</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：计算图表示与抽象</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：张量与内存布局</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：图级优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：自动微分与反向传播优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：并行化与调度策略</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：动态Shape与JIT编译</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：稀疏计算与压缩技术</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：内存优化与生命周期管理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：硬件后端与代码生成</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：运行时系统设计</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：性能分析与调试工具</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="ai">AI编译器技术教程：从原理到实践</h1>
+<h2 id="_1">关于本教程</h2>
+<p>本教程深入探讨AI编译器的核心技术，以自动驾驶和具身智能为主要应用场景。我们将从编译器基础理论出发，逐步深入到现代AI系统的优化技术，涵盖从计算图优化到硬件加速的完整技术栈。</p>
+<h3 id="_2">目标读者</h3>
+<ul>
+<li>资深程序员和AI科学家</li>
+<li>对编译器技术有基础了解，希望深入AI编译器领域的工程师</li>
+<li>正在构建或优化AI系统的技术人员</li>
+</ul>
+<h3 id="_3">教程特色</h3>
+<ul>
+<li><strong>场景驱动</strong>：以自动驾驶感知系统、机器人控制等实际场景为例</li>
+<li><strong>直观理解</strong>：强调高层次洞察，用直观的方式解释复杂概念</li>
+<li><strong>实践导向</strong>：每章配备大量练习题，通过实践加深理解</li>
+<li><strong>前沿技术</strong>：涵盖NUMA优化、动态shape、JIT编译等热点话题</li>
+</ul>
+<h2 id="_4">目录</h2>
+<h3 id="_5">第一部分：基础篇</h3>
+<h4 id="1ai"><a href="chapter1.html">第1章：AI编译器概述</a></h4>
+<ul>
+<li>AI编译器的定义与作用</li>
+<li>与传统编译器的区别</li>
+<li>自动驾驶场景：从感知到决策的计算流程</li>
+<li>核心挑战：性能、内存、功耗的三角平衡</li>
+</ul>
+<h4 id="2"><a href="chapter2.html">第2章：计算图表示与抽象</a></h4>
+<ul>
+<li>计算图的基本概念</li>
+<li>静态图vs动态图</li>
+<li>中间表示(IR)设计</li>
+<li>具身智能案例：机械臂控制的计算图建模</li>
+</ul>
+<h4 id="3"><a href="chapter3.html">第3章：张量与内存布局</a></h4>
+<ul>
+<li>张量的物理布局：row-major vs column-major</li>
+<li>Stride与视图机制</li>
+<li>内存对齐与缓存优化</li>
+<li>NUMA架构下的内存管理策略</li>
+<li>点云数据的稀疏表示</li>
+</ul>
+<h3 id="_6">第二部分：优化技术</h3>
+<h4 id="4"><a href="chapter4.html">第4章：图级优化</a></h4>
+<ul>
+<li>算子融合(Operator Fusion)</li>
+<li>常量折叠与死代码消除</li>
+<li>代数简化与强度削减</li>
+<li>自动驾驶案例：多传感器融合的图优化</li>
+</ul>
+<h4 id="5"><a href="chapter5.html">第5章：自动微分与反向传播优化</a></h4>
+<ul>
+<li>前向模式vs反向模式自动微分</li>
+<li>梯度检查点(Gradient Checkpointing)</li>
+<li>混合精度训练的编译器支持</li>
+<li>在线学习场景的梯度计算优化</li>
+</ul>
+<h4 id="6"><a href="chapter6.html">第6章：并行化与调度策略</a></h4>
+<ul>
+<li>数据并行vs模型并行</li>
+<li>流水线并行化</li>
+<li>动态批处理(Dynamic Batching)</li>
+<li>实时系统的调度约束</li>
+</ul>
+<h3 id="_7">第三部分：高级特性</h3>
+<h4 id="7shapejit"><a href="chapter7.html">第7章：动态Shape与JIT编译</a></h4>
+<ul>
+<li>动态shape的挑战与机遇</li>
+<li>JIT编译技术原理</li>
+<li>Shape专门化与重编译策略</li>
+<li>变长序列处理：自然语言理解在自动驾驶中的应用</li>
+</ul>
+<h4 id="8"><a href="chapter8.html">第8章：稀疏计算与压缩技术</a></h4>
+<ul>
+<li>稀疏张量的表示方法</li>
+<li>稀疏矩阵乘法优化</li>
+<li>模型量化与剪枝的编译器支持</li>
+<li>激光雷达点云的稀疏处理</li>
+</ul>
+<h4 id="9"><a href="chapter9.html">第9章：内存优化与生命周期管理</a></h4>
+<ul>
+<li>内存池与预分配策略</li>
+<li>张量别名分析(Alias Analysis)</li>
+<li>In-place操作优化</li>
+<li>零拷贝与内存映射</li>
+</ul>
+<h3 id="_8">第四部分：系统集成</h3>
+<h4 id="10"><a href="chapter10.html">第10章：硬件后端与代码生成</a></h4>
+<ul>
+<li>CPU优化：向量化与SIMD</li>
+<li>GPU编程模型与优化</li>
+<li>专用加速器(TPU/NPU)适配</li>
+<li>异构计算的调度策略</li>
+</ul>
+<h4 id="11"><a href="chapter11.html">第11章：运行时系统设计</a></h4>
+<ul>
+<li>执行引擎架构</li>
+<li>资源管理与调度</li>
+<li>错误处理与容错机制</li>
+<li>投机执行支持：以投机解码为例</li>
+</ul>
+<h4 id="12"><a href="chapter12.html">第12章：性能分析与调试工具</a></h4>
+<ul>
+<li>性能剖析(Profiling)技术</li>
+<li>可视化工具设计</li>
+<li>调试信息的保留与映射</li>
+<li>生产环境的监控与诊断</li>
+</ul>
+<h2 id="_9">如何使用本教程</h2>
+<h3 id="_10">学习路径建议</h3>
+<p><strong>初学者路径</strong>：
+1-2-3-4-5-9-10 章，建立基础概念体系</p>
+<p><strong>优化专家路径</strong>：
+4-5-6-7-8-9 章，深入优化技术</p>
+<p><strong>系统架构师路径</strong>：
+1-6-10-11-12 章，关注系统设计</p>
+<h3 id="_11">练习题说明</h3>
+<p>每章包含6-8道精心设计的练习题：</p>
+<ul>
+<li>🟢 <strong>基础题</strong>：检验对概念的理解</li>
+<li>🟡 <strong>进阶题</strong>：需要综合运用知识</li>
+<li>🔴 <strong>挑战题</strong>：开放性思考，探索前沿问题</li>
+</ul>
+<p>所有题目都提供：</p>
+<ul>
+<li>💡 <strong>提示(Hint)</strong>：引导思考方向</li>
+<li>📝 <strong>参考答案</strong>：默认折叠，可选择查看</li>
+</ul>
+<h3 id="_12">代码约定</h3>
+<p>虽然本教程专注于高层次原理，不包含具体代码实现，但在描述算法时会使用伪代码。伪代码风格：</p>
+<ul>
+<li>使用类Python语法便于理解</li>
+<li>强调算法逻辑而非实现细节</li>
+<li>配合ASCII图表说明数据流</li>
+</ul>
+<h2 id="_13">前置知识</h2>
+<p>建议读者具备以下背景：</p>
+<ul>
+<li>熟悉至少一种编程语言</li>
+<li>了解基本的数据结构与算法</li>
+<li>对深度学习有基础认识</li>
+<li>了解计算机体系结构基础</li>
+</ul>
+<h2 id="_14">反馈与贡献</h2>
+<p>欢迎通过以下方式参与教程改进：</p>
+<ul>
+<li>提出问题和建议</li>
+<li>分享学习心得</li>
+<li>贡献更多实际案例</li>
+</ul>
+<hr />
+<p><em>让我们开始这段探索AI编译器技术的旅程！</em></p>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter1.html" class="nav-link next">第1章：AI编译器概述 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

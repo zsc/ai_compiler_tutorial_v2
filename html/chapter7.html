@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第7章：动态Shape与JIT编译</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">AI编译器技术教程：从原理到实践</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：AI编译器概述</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：计算图表示与抽象</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：张量与内存布局</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：图级优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：自动微分与反向传播优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：并行化与调度策略</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：动态Shape与JIT编译</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：稀疏计算与压缩技术</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：内存优化与生命周期管理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：硬件后端与代码生成</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：运行时系统设计</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：性能分析与调试工具</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="7shapejit">第7章：动态Shape与JIT编译</h1>
+<p>在现代AI系统中，尤其是自动驾驶和具身智能场景下，输入数据的维度经常是动态变化的。车辆检测到的目标数量、语音指令的长度、点云数据的密度都是运行时才能确定的。本章将深入探讨AI编译器如何优雅地处理动态shape，以及如何通过JIT（Just-In-Time）编译技术在运行时性能和灵活性之间取得平衡。</p>
+<h2 id="71-shape">7.1 动态Shape的挑战与机遇</h2>
+<h3 id="711-shape">7.1.1 什么是动态Shape</h3>
+<p>在传统的深度学习框架中，张量的形状（shape）通常在图构建时就已确定。然而，现实世界的AI应用经常面临形状不确定的情况：</p>
+<div class="codehilite"><pre><span></span><code>静态Shape示例：
+输入: [batch_size=32, height=224, width=224, channels=3]
+卷积输出: [32, 112, 112, 64]  # 所有维度编译时已知
+
+动态Shape示例：
+输入: [batch_size=?, seq_len=?, embedding_dim=768]
+注意力输出: [?, ?, 768]  # batch_size和seq_len运行时确定
+</code></pre></div>
+
+<p>在自动驾驶场景中，动态shape无处不在：</p>
+<ul>
+<li><strong>目标检测</strong>：每帧检测到的车辆、行人数量不同</li>
+<li><strong>点云处理</strong>：激光雷达返回的点数随环境密度变化</li>
+<li><strong>语音交互</strong>：驾驶员指令长度不固定</li>
+<li><strong>地图匹配</strong>：道路网络的节点数随区域而变</li>
+</ul>
+<h3 id="712-shape">7.1.2 动态Shape带来的编译挑战</h3>
+<p>动态shape给编译器优化带来了根本性挑战，这些挑战贯穿整个编译流程：</p>
+<ol>
+<li><strong>内存分配不确定性</strong></li>
+</ol>
+<p>静态shape允许编译器预先计算所有中间张量的大小，实现精确的内存池管理。而动态shape下：</p>
+<ul>
+<li>无法预分配固定大小的缓冲区</li>
+<li>内存碎片化风险增加</li>
+<li>峰值内存使用难以预测</li>
+</ul>
+<p>在自动驾驶场景中，这种不确定性尤为突出。考虑一个多目标跟踪系统：</p>
+<div class="codehilite"><pre><span></span><code>帧1：检测到5辆车 → 需要 5×feature_dim 内存
+帧2：检测到20辆车 → 需要 20×feature_dim 内存
+帧3：高速路段，50辆车 → 需要 50×feature_dim 内存
+
+内存管理策略：
+
+<span class="k">-</span> 悲观策略：按最大可能分配 → 浪费严重
+<span class="k">-</span> 乐观策略：按平均值分配 → 可能OOM
+<span class="k">-</span> 自适应策略：动态扩容 → 碎片化和延迟
+</code></pre></div>
+
+<p>编译器必须在这些策略间权衡，通常采用分级内存池：</p>
+<ul>
+<li>小对象池：处理常见的小批量（1-10个目标）</li>
+<li>中对象池：处理中等规模（10-50个目标）</li>
+<li>大对象直接分配：处理异常情况（&gt;50个目标）</li>
+</ul>
+<ol start="2">
+<li><strong>优化决策困难</strong></li>
+</ol>
+<p>许多编译器优化依赖于具体的tensor维度：</p>
+<ul>
+<li><strong>循环展开</strong>：需要知道确切的迭代次数</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="n">静态循环</span><span class="err">（</span><span class="n">N</span><span class="o">=</span><span class="mi">4</span><span class="err">）：</span>
+<span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="k">range</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="err">:</span><span class="w">  </span>
+<span class="w">    </span><span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">)</span>
+<span class="n">可展开为</span><span class="err">：</span>
+<span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">0</span><span class="o">]</span><span class="p">)</span>
+<span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">1</span><span class="o">]</span><span class="p">)</span>
+<span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">2</span><span class="o">]</span><span class="p">)</span>
+<span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">3</span><span class="o">]</span><span class="p">)</span>
+
+<span class="n">动态循环</span><span class="err">（</span><span class="n">N</span><span class="o">=</span><span class="vm">?</span><span class="err">）：</span>
+<span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="k">range</span><span class="p">(</span><span class="n">N</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">)</span>
+<span class="n">无法完全展开</span><span class="err">，</span><span class="n">只能部分展开</span><span class="err">：</span>
+<span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="k">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">i</span><span class="o">+</span><span class="mi">3</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nl">N</span><span class="p">:</span>
+<span class="w">        </span><span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">)</span>
+<span class="w">        </span><span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">i+1</span><span class="o">]</span><span class="p">)</span>
+<span class="w">        </span><span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">i+2</span><span class="o">]</span><span class="p">)</span>
+<span class="w">        </span><span class="n">process</span><span class="p">(</span><span class="k">data</span><span class="o">[</span><span class="n">i+3</span><span class="o">]</span><span class="p">)</span>
+<span class="w">    </span><span class="k">else</span><span class="err">:</span>
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="n">处理剩余元素</span>
+</code></pre></div>
+
+<ul>
+<li><strong>向量化</strong>：需要确定数据对齐和批处理大小</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>SIMD宽度选择问题：
+AVX2: 256位，可处理8个float32
+AVX512: 512位，可处理16个float32
+
+动态shape下的策略：
+if N % 16 == 0:
+    use_avx512()  # 完美对齐
+elif N % 8 == 0:
+    use_avx2()   # 次优对齐
+else:
+    use_scalar_with_remainder()  # 标量处理尾部
+</code></pre></div>
+
+<ul>
+<li><strong>算子融合</strong>：融合后的内存访问模式依赖shape</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>Conv + BatchNorm + ReLU融合：
+静态shape：可以精确计算中间buffer大小
+动态shape：需要最坏情况预留或动态分配
+</code></pre></div>
+
+<ol start="3">
+<li><strong>调度复杂性</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>考虑矩阵乘法的并行化：
+C[M, N] = A[M, K] @ B[K, N]
+
+静态shape（M=1024, K=512, N=2048）：
+
+<span class="k">-</span> 块大小：64×64（经过调优的最优值）
+<span class="k">-</span> 线程分配：16×32线程网格
+<span class="k">-</span> 负载均衡：每个线程处理相同工作量
+
+动态shape：
+
+<span class="k">-</span> M, K, N运行时才知道
+<span class="k">-</span> 需要动态选择分块策略
+<span class="k">-</span> 可能出现负载不均衡
+
+动态调度算法：
+def dynamic_gemm_schedule(M, K, N):
+    # 根据问题规模选择策略
+    if M <span class="gs">* N &lt; 1000:  # 小矩阵</span>
+<span class="gs">        return single_thread_gemm</span>
+<span class="gs">    elif M *</span> N &lt; 100000:  # 中等矩阵
+        block_size = min(32, M, N)
+        return blocked_gemm(block_size)
+    else:  # 大矩阵
+        # 自适应选择块大小
+        block_m = find_best_factor(M, target=64)
+        block_n = find_best_factor(N, target=64)
+        block_k = find_best_factor(K, target=32)
+        return tiled_gemm(block_m, block_n, block_k)
+</code></pre></div>
+
+<ol start="4">
+<li><strong>寄存器分配挑战</strong></li>
+</ol>
+<p>动态shape影响寄存器的使用模式：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">静态</span><span class="n">shape优化</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="err">编译时确定每个变量的生命周期</span>
+<span class="o">-</span><span class="w"> </span><span class="err">精确的寄存器分配</span>
+<span class="o">-</span><span class="w"> </span><span class="err">最小化</span><span class="n">spill</span><span class="o">/</span><span class="n">reload</span>
+
+<span class="err">动态</span><span class="n">shape问题</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="err">循环迭代次数未知，生命周期不确定</span>
+<span class="o">-</span><span class="w"> </span><span class="err">可能需要保守的寄存器分配</span>
+<span class="o">-</span><span class="w"> </span><span class="err">更多的寄存器溢出</span>
+</code></pre></div>
+
+<ol start="5">
+<li><strong>指令调度困难</strong></li>
+</ol>
+<p>现代处理器的指令级并行依赖于静态分析：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">静态shape</span><span class="err">：</span>
+<span class="k">load</span><span class="w"> </span><span class="n">A</span><span class="o">[</span><span class="n">0</span><span class="o">]</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="k">load</span><span class="w"> </span><span class="n">B</span><span class="o">[</span><span class="n">0</span><span class="o">]</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="n">mul</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="k">add</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="n">C</span><span class="o">[</span><span class="n">0</span><span class="o">]</span>
+<span class="k">load</span><span class="w"> </span><span class="n">A</span><span class="o">[</span><span class="n">1</span><span class="o">]</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="k">load</span><span class="w"> </span><span class="n">B</span><span class="o">[</span><span class="n">1</span><span class="o">]</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="n">mul</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="k">add</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="n">C</span><span class="o">[</span><span class="n">1</span><span class="o">]</span>
+<span class="k">load</span><span class="w"> </span><span class="n">A</span><span class="o">[</span><span class="n">2</span><span class="o">]</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="k">load</span><span class="w"> </span><span class="n">B</span><span class="o">[</span><span class="n">2</span><span class="o">]</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="n">mul</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="k">add</span><span class="w">  </span><span class="o">|</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="n">C</span><span class="o">[</span><span class="n">2</span><span class="o">]</span>
+<span class="n">可以流水线化</span><span class="err">，</span><span class="n">隐藏延迟</span>
+
+<span class="n">动态shape</span><span class="err">：</span>
+<span class="n">需要插入边界检查</span><span class="err">，</span><span class="n">破坏流水线</span><span class="err">：</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">)</span><span class="w"> </span><span class="k">load</span><span class="w"> </span><span class="n">A</span><span class="o">[</span><span class="n">i</span><span class="o">]</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">)</span><span class="w"> </span><span class="k">load</span><span class="w"> </span><span class="n">B</span><span class="o">[</span><span class="n">i</span><span class="o">]</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">)</span><span class="w"> </span><span class="n">mul</span>
+<span class="p">...</span>
+<span class="n">条件分支影响指令预取和流水线效率</span>
+</code></pre></div>
+
+<h3 id="713-shape">7.1.3 动态Shape的优化机遇</h3>
+<p>尽管充满挑战，动态shape也带来了新的优化机遇：</p>
+<ol>
+<li><strong>自适应优化</strong></li>
+</ol>
+<p>编译器可以根据实际运行时shape选择最优策略：</p>
+<ul>
+<li>小矩阵使用CPU，大矩阵使用GPU</li>
+<li>稀疏数据切换到稀疏算法</li>
+<li>根据数据量动态调整并行度</li>
+</ul>
+<ol start="2">
+<li><strong>特化与版本化</strong></li>
+</ol>
+<p>通过收集运行时信息，编译器可以：</p>
+<ul>
+<li>为常见shape生成特化版本</li>
+<li>维护多个优化版本的代码缓存</li>
+<li>在版本间智能切换</li>
+</ul>
+<ol start="3">
+<li><strong>延迟优化决策</strong></li>
+</ol>
+<p>某些优化可以推迟到运行时：</p>
+<ul>
+<li>基于实际数据分布的重计算策略</li>
+<li>动态选择通信模式（广播vs点对点）</li>
+<li>自适应的精度选择（FP32/FP16/INT8）</li>
+</ul>
+<h3 id="714-shape">7.1.4 Shape推断与传播</h3>
+<p>即使存在动态维度，编译器仍可进行部分shape推断，这是优化动态shape程序的关键技术：</p>
+<ol>
+<li><strong>符号化Shape表示</strong></li>
+</ol>
+<p>编译器使用符号变量表示未知维度，构建符号表达式：</p>
+<div class="codehilite"><pre><span></span><code>符号化Shape分析：
+输入: [N, 768]  # N是符号变量
+Linear层: W[768, 512]
+输出: [N, 512]  # 可以推断出输出shape为[N, 512]
+
+复杂案例 - 多头注意力：
+输入: [B, L, D]  # B=batch, L=seq_len, D=hidden_dim
+拆分: [B, L, H, D/H]  # H=num_heads
+转置: [B, H, L, D/H]
+注意力: [B, H, L, L] @ [B, H, L, D/H] = [B, H, L, D/H]
+合并: [B, L, D]
+
+符号约束系统：
+
+<span class="k">-</span> D % H == 0  # hidden_dim必须被num_heads整除
+<span class="k">-</span> L &lt;= MAX_SEQ_LEN  # 序列长度上界
+<span class="k">-</span> B &gt;= 1  # 批大小至少为1
+</code></pre></div>
+
+<ol start="2">
+<li><strong>Shape约束传播</strong></li>
+</ol>
+<p>编译器通过数据流分析传播shape约束：</p>
+<div class="codehilite"><pre><span></span><code><span class="nx">约束传播示例</span><span class="err">：</span>
+<span class="nx">如果</span><span class="w"> </span><span class="nx">A</span><span class="p">[</span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">K</span><span class="p">]</span><span class="w"> </span><span class="err">@</span><span class="w"> </span><span class="nx">B</span><span class="p">[</span><span class="nx">K</span><span class="p">,</span><span class="w"> </span><span class="nx">N</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">C</span><span class="p">[</span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">N</span><span class="p">]</span>
+<span class="nx">且已知</span><span class="w"> </span><span class="nx">M</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">1024</span><span class="err">（</span><span class="nx">批大小上限</span><span class="err">）</span>
+<span class="nx">则可以传播约束</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="nx">C的第一维</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">1024</span>
+<span class="o">-</span><span class="w"> </span><span class="nx">内存需求</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">1024</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">N</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">sizeof</span><span class="p">(</span><span class="nx">dtype</span><span class="p">)</span>
+
+<span class="nx">传播规则</span><span class="err">：</span>
+
+<span class="mi">1</span><span class="p">.</span><span class="w"> </span><span class="nx">相等约束</span><span class="err">：</span><span class="nx">Reshape操作要求元素总数相等</span>
+<span class="w">   </span><span class="p">[</span><span class="nx">B</span><span class="p">,</span><span class="w"> </span><span class="nx">L</span><span class="p">,</span><span class="w"> </span><span class="nx">D</span><span class="p">]</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="nx">B</span><span class="o">*</span><span class="nx">L</span><span class="p">,</span><span class="w"> </span><span class="nx">D</span><span class="p">]</span><span class="w"> </span><span class="nx">要求输入输出元素数相同</span>
+
+<span class="mi">2</span><span class="p">.</span><span class="w"> </span><span class="nx">广播约束</span><span class="err">：</span><span class="nx">element</span><span class="o">-</span><span class="nx">wise操作的广播规则</span>
+<span class="w">   </span><span class="p">[</span><span class="nx">B</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nx">D</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nx">L</span><span class="p">,</span><span class="w"> </span><span class="nx">D</span><span class="p">]</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="nx">B</span><span class="p">,</span><span class="w"> </span><span class="nx">L</span><span class="p">,</span><span class="w"> </span><span class="nx">D</span><span class="p">]</span>
+
+<span class="mi">3</span><span class="p">.</span><span class="w"> </span><span class="nx">缩减约束</span><span class="err">：</span><span class="nx">reduction操作消除特定维度</span>
+<span class="w">   </span><span class="nx">sum</span><span class="p">([</span><span class="nx">B</span><span class="p">,</span><span class="w"> </span><span class="nx">L</span><span class="p">,</span><span class="w"> </span><span class="nx">D</span><span class="p">],</span><span class="w"> </span><span class="nx">axis</span><span class="p">=</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="nx">B</span><span class="p">,</span><span class="w"> </span><span class="nx">D</span><span class="p">]</span>
+
+<span class="mi">4</span><span class="p">.</span><span class="w"> </span><span class="nx">切片约束</span><span class="err">：</span><span class="nx">索引操作的范围限制</span>
+<span class="w">   </span><span class="nx">A</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="nx">K</span><span class="p">,</span><span class="w"> </span><span class="p">:]</span><span class="w"> </span><span class="nx">要求</span><span class="w"> </span><span class="nx">K</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">A</span><span class="p">.</span><span class="nx">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>区间分析与范围推断</strong></li>
+</ol>
+<p>对动态维度进行区间分析，缩小可能值范围：</p>
+<div class="codehilite"><pre><span></span><code>区间算术：
+N ∈ [1, 100]  # 批大小范围
+L ∈ [10, 512] # 序列长度范围
+
+MatMul([N, 256], [256, 512]):
+输出shape: [N, 512]
+内存范围: [512, 51200] * sizeof(float32)
+
+条件分支的区间细化：
+if N &lt; 32:
+    # 此分支内 N ∈ [1, 31]
+    small_batch_kernel()
+else:
+    # 此分支内 N ∈ [32, 100]
+    large_batch_kernel()
+</code></pre></div>
+
+<ol start="4">
+<li><strong>Shape特化点识别</strong></li>
+</ol>
+<p>通过值谱分析(value profiling)识别常见shape：</p>
+<div class="codehilite"><pre><span></span><code>运行时统计：
+shape_histogram = {
+    (32, 128, 768): 45%,  # 最常见
+    (16, 256, 768): 30%,  # 次常见
+    (1, 512, 768): 15%,   # 推理模式
+    其他: 10%
+}
+
+特化策略：
+
+<span class="k">-</span> 为前3个高频shape生成特化代码
+<span class="k">-</span> 其他shape使用通用版本
+<span class="k">-</span> 定期更新统计，调整特化策略
+</code></pre></div>
+
+<ol start="5">
+<li><strong>依赖shape的优化决策</strong></li>
+</ol>
+<p>基于shape信息做出智能优化选择：</p>
+<div class="codehilite"><pre><span></span><code>def shape_dependent_optimization(shape_info):
+    if shape_info.is_static():
+        # 完全静态，使用激进优化
+        return full_optimization_pipeline()
+    elif shape_info.has_bounds():
+        # 有界动态，基于上界优化
+        if shape_info.max_size() &lt; SMALL_THRESHOLD:
+            return small_tensor_optimization()
+        else:
+            return bounded_optimization()
+    else:
+        # 完全动态，保守优化
+        return conservative_optimization()
+</code></pre></div>
+
+<ol start="6">
+<li><strong>Shape不变量检测</strong></li>
+</ol>
+<p>识别程序中的shape不变量，用于优化：</p>
+<div class="codehilite"><pre><span></span><code>循环不变量：
+for i in range(num_iterations):
+    x = process(x)  # x的shape在循环中不变
+    # 编译器可以提升shape相关计算到循环外
+
+相对不变量：
+if x.shape[0] == y.shape[0]:
+    # 在此作用域内，两者第一维相等
+    # 可以共享内存分配，优化计算
+
+结构不变量：
+class ResidualBlock:
+    def forward(self, x):
+        # 输入输出shape相同（残差连接的特性）
+        return x + self.transform(x)
+</code></pre></div>
+
+<p>这种符号化分析使得编译器能够：</p>
+<ul>
+<li>识别shape不变量，避免重复计算</li>
+<li>传播维度约束，优化内存分配</li>
+<li>检测shape不匹配错误，提前报错</li>
+<li>优化内存上界，减少浪费</li>
+<li>选择合适的kernel实现</li>
+<li>进行部分静态优化</li>
+</ul>
+<h2 id="72-jit">7.2 JIT编译技术原理</h2>
+<h3 id="721-jit">7.2.1 JIT编译概述</h3>
+<p>JIT（Just-In-Time）编译是一种延迟编译策略，在程序运行时根据实际执行情况进行编译优化。与AOT（Ahead-Of-Time）编译相比，JIT能够利用运行时信息做出更好的优化决策。</p>
+<div class="codehilite"><pre><span></span><code>编译策略对比：
+
+AOT编译流程：
+源代码 → 编译器 → 优化后的机器码 → 部署 → 执行
+         ↑                            
+    编译时优化（保守）                    
+
+JIT编译流程：
+源代码 → 字节码/IR → 运行时 → 监控执行 → 热点检测 → JIT编译 → 优化代码
+                      ↑        ↓
+                   收集profile信息
+</code></pre></div>
+
+<h3 id="722-jit">7.2.2 JIT编译的核心组件</h3>
+<ol>
+<li><strong>解释器/基线编译器</strong></li>
+</ol>
+<p>JIT系统通常从解释执行或简单编译开始：</p>
+<ul>
+<li>快速启动，无需等待编译</li>
+<li>收集执行频率和类型信息</li>
+<li>识别热点代码路径</li>
+</ul>
+<ol start="2">
+<li><strong>Profile收集器</strong></li>
+</ol>
+<p>运行时信息收集是JIT优化的基础：</p>
+<ul>
+<li><strong>执行频率</strong>：识别热点函数和循环</li>
+<li><strong>类型信息</strong>：记录张量的实际shape和dtype</li>
+<li><strong>分支预测</strong>：统计条件分支的偏向性</li>
+<li><strong>内存访问模式</strong>：检测stride和局部性</li>
+</ul>
+<ol start="3">
+<li><strong>优化编译器</strong></li>
+</ol>
+<p>基于profile信息进行激进优化：</p>
+<ul>
+<li><strong>特化（Specialization）</strong>：为特定shape生成优化代码</li>
+<li><strong>内联（Inlining）</strong>：消除函数调用开销</li>
+<li><strong>去虚化（Devirtualization）</strong>：将动态分派转为静态调用</li>
+<li><strong>循环优化</strong>：基于实际迭代次数优化</li>
+</ul>
+<ol start="4">
+<li><strong>代码缓存</strong></li>
+</ol>
+<p>管理编译后的代码：</p>
+<ul>
+<li>缓存已编译的函数版本</li>
+<li>实现版本选择策略</li>
+<li>处理缓存失效和更新</li>
+</ul>
+<h3 id="723-jit">7.2.3 JIT编译的触发机制</h3>
+<p>JIT编译的触发时机对性能至关重要，需要在编译开销和执行效率间找到平衡点：</p>
+<ol>
+<li><strong>基于计数的触发</strong></li>
+</ol>
+<p>最直观的触发策略是统计执行次数：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">函数执行计数器</span><span class="err">：</span>
+<span class="n">def</span><span class="w"> </span><span class="n">forward</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">shape</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="n">counter</span><span class="o">[</span><span class="n">shape</span><span class="o">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">counter</span><span class="o">[</span><span class="n">shape</span><span class="o">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nl">THRESHOLD</span><span class="p">:</span>
+<span class="w">        </span><span class="n">compiled_fn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">jit_compile</span><span class="p">(</span><span class="n">forward</span><span class="p">,</span><span class="w"> </span><span class="n">shape</span><span class="p">)</span>
+<span class="w">        </span><span class="n">cache</span><span class="o">[</span><span class="n">shape</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">compiled_fn</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">execute</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">shape</span><span class="p">)</span>
+
+<span class="n">自适应阈值</span><span class="err">：</span>
+<span class="k">class</span><span class="w"> </span><span class="nl">AdaptiveThreshold</span><span class="p">:</span>
+<span class="w">    </span><span class="n">def</span><span class="w"> </span><span class="n">__init__</span><span class="p">(</span><span class="n">self</span><span class="p">)</span><span class="err">:</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">base_threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">50</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">compile_history</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">[]</span>
+
+<span class="w">    </span><span class="n">def</span><span class="w"> </span><span class="n">should_compile</span><span class="p">(</span><span class="n">self</span><span class="p">,</span><span class="w"> </span><span class="n">exec_count</span><span class="p">,</span><span class="w"> </span><span class="n">compile_cost_estimate</span><span class="p">)</span><span class="err">:</span>
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="n">根据历史编译效果调整阈值</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="nl">compile_history</span><span class="p">:</span>
+<span class="w">            </span><span class="n">avg_speedup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mean</span><span class="p">(</span><span class="o">[</span><span class="n">h.speedup for h in self.compile_history</span><span class="o">]</span><span class="p">)</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="n">avg_speedup</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">2.0</span><span class="err">:</span>
+<span class="w">                </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">base_threshold</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.8</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">更激进</span>
+<span class="w">            </span><span class="n">elif</span><span class="w"> </span><span class="n">avg_speedup</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1.2</span><span class="err">:</span>
+<span class="w">                </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">base_threshold</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1.5</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">更保守</span>
+<span class="w">            </span><span class="k">else</span><span class="err">:</span>
+<span class="w">                </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">base_threshold</span>
+<span class="w">        </span><span class="k">else</span><span class="err">:</span>
+<span class="w">            </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">base_threshold</span>
+
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">exec_count</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">threshold</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>基于采样的触发</strong></li>
+</ol>
+<p>定期采样比每次计数更高效：</p>
+<div class="codehilite"><pre><span></span><code>采样策略：
+class SamplingProfiler:
+    def __init__(self, sample_rate=0.01):
+        self.sample_rate = sample_rate
+        self.samples = defaultdict(int)
+
+    def record(self, function, shape):
+        if random.random() &lt; self.sample_rate:
+            self.samples[(function, shape)] += 1
+
+    def get_hot_functions(self, threshold=10):
+        # 根据采样频率推算实际执行次数
+        hot = []
+        for (func, shape), count in self.samples.items():
+            estimated_count = count / self.sample_rate
+            if estimated_count &gt; threshold:
+                hot.append((func, shape, estimated_count))
+        return hot
+</code></pre></div>
+
+<p>优点：</p>
+<ul>
+<li>降低计数开销（特别是高频执行路径）</li>
+<li>更准确地识别真正的热点（统计意义）</li>
+<li>避免短暂峰值触发编译</li>
+</ul>
+<ol start="3">
+<li><strong>分层编译策略</strong></li>
+</ol>
+<p>渐进式优化，避免过早的重编译开销：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">执行层级</span><span class="err">：</span>
+<span class="k">Level</span><span class="w"> </span><span class="mi">0</span><span class="err">:</span><span class="w"> </span><span class="n">解释执行</span>
+<span class="k">Level</span><span class="w"> </span><span class="mi">1</span><span class="err">:</span><span class="w"> </span><span class="n">快速编译</span><span class="err">（</span><span class="n">无优化</span><span class="err">）</span>
+<span class="k">Level</span><span class="w"> </span><span class="mi">2</span><span class="err">:</span><span class="w"> </span><span class="n">基础优化编译</span>
+<span class="k">Level</span><span class="w"> </span><span class="mi">3</span><span class="err">:</span><span class="w"> </span><span class="n">完全优化编译</span>
+
+<span class="n">升级策略</span><span class="err">：</span>
+<span class="k">class</span><span class="w"> </span><span class="nl">TieredCompilation</span><span class="p">:</span>
+<span class="w">    </span><span class="n">def</span><span class="w"> </span><span class="n">__init__</span><span class="p">(</span><span class="n">self</span><span class="p">)</span><span class="err">:</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">levels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">{</span>
+<span class="w">            </span><span class="mi">0</span><span class="err">:</span><span class="w"> </span><span class="p">(</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">interpret</span><span class="p">),</span>
+<span class="w">            </span><span class="mi">1</span><span class="err">:</span><span class="w"> </span><span class="p">(</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">quick_compile</span><span class="p">),</span>
+<span class="w">            </span><span class="mi">2</span><span class="err">:</span><span class="w"> </span><span class="p">(</span><span class="mi">1000</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">optimized_compile</span><span class="p">),</span>
+<span class="w">            </span><span class="mi">3</span><span class="err">:</span><span class="w"> </span><span class="p">(</span><span class="mi">10000</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">fully_optimized_compile</span><span class="p">)</span>
+<span class="w">        </span><span class="err">}</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">current_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">{}</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">exec_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">{}</span>
+
+<span class="w">    </span><span class="n">def</span><span class="w"> </span><span class="k">execute</span><span class="p">(</span><span class="n">self</span><span class="p">,</span><span class="w"> </span><span class="n">func</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">)</span><span class="err">:</span>
+<span class="w">        </span><span class="k">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">func</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">get_shape_signature</span><span class="p">(</span><span class="n">args</span><span class="p">))</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">exec_count</span><span class="o">[</span><span class="n">key</span><span class="o">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">        </span><span class="k">current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">current_level</span><span class="p">.</span><span class="k">get</span><span class="p">(</span><span class="k">key</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="n">检查是否需要升级</span>
+<span class="w">        </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">compiler</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">levels</span><span class="o">[</span><span class="n">current</span><span class="o">]</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="k">current</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">exec_count</span><span class="o">[</span><span class="n">key</span><span class="o">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nl">threshold</span><span class="p">:</span>
+<span class="w">            </span><span class="err">#</span><span class="w"> </span><span class="n">异步编译下一级</span>
+<span class="w">            </span><span class="n">self</span><span class="p">.</span><span class="n">async_compile</span><span class="p">(</span><span class="n">func</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">,</span><span class="w"> </span><span class="k">current</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="n">执行当前版本</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">get_executor</span><span class="p">(</span><span class="k">key</span><span class="p">,</span><span class="w"> </span><span class="k">current</span><span class="p">)(</span><span class="n">args</span><span class="p">)</span>
+
+<span class="n">实际案例</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">自动驾驶感知模块</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="k">Level</span><span class="w"> </span><span class="mi">0</span><span class="err">：</span><span class="n">首次执行</span><span class="err">，</span><span class="n">解释模式</span>
+<span class="o">-</span><span class="w"> </span><span class="k">Level</span><span class="w"> </span><span class="mi">1</span><span class="err">：</span><span class="n">检测到目标的常规处理</span><span class="err">（</span><span class="mi">10</span><span class="n">次后</span><span class="err">）</span>
+<span class="o">-</span><span class="w"> </span><span class="k">Level</span><span class="w"> </span><span class="mi">2</span><span class="err">：</span><span class="n">高频场景如车道线检测</span><span class="err">（</span><span class="mi">100</span><span class="n">次后</span><span class="err">）</span>
+<span class="o">-</span><span class="w"> </span><span class="k">Level</span><span class="w"> </span><span class="mi">3</span><span class="err">：</span><span class="n">核心循环如NMS算法</span><span class="err">（</span><span class="mi">1000</span><span class="n">次后</span><span class="err">）</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>基于延迟的触发</strong></li>
+</ol>
+<p>考虑执行时间而非仅次数：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">延迟敏感触发</span><span class="err">：</span>
+<span class="k">class</span><span class="w"> </span><span class="nl">LatencyBasedTrigger</span><span class="p">:</span>
+<span class="w">    </span><span class="n">def</span><span class="w"> </span><span class="n">__init__</span><span class="p">(</span><span class="n">self</span><span class="p">,</span><span class="w"> </span><span class="n">latency_budget_ms</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span><span class="err">:</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">budget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">latency_budget_ms</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">exec_times</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">defaultdict</span><span class="p">(</span><span class="n">list</span><span class="p">)</span>
+
+<span class="w">    </span><span class="n">def</span><span class="w"> </span><span class="n">should_compile</span><span class="p">(</span><span class="n">self</span><span class="p">,</span><span class="w"> </span><span class="n">func</span><span class="p">,</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="n">last_exec_time_ms</span><span class="p">)</span><span class="err">:</span>
+<span class="w">        </span><span class="k">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">func</span><span class="p">,</span><span class="w"> </span><span class="n">shape</span><span class="p">)</span>
+<span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">exec_times</span><span class="o">[</span><span class="n">key</span><span class="o">]</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">last_exec_time_ms</span><span class="p">)</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="nf">len</span><span class="p">(</span><span class="n">self</span><span class="p">.</span><span class="n">exec_times</span><span class="o">[</span><span class="n">key</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">5</span><span class="err">:</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="k">False</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">需要更多样本</span>
+
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="n">如果平均执行时间超过预算的10</span><span class="o">%</span><span class="err">，</span><span class="n">考虑编译</span>
+<span class="w">        </span><span class="n">avg_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mean</span><span class="p">(</span><span class="n">self</span><span class="p">.</span><span class="n">exec_times</span><span class="o">[</span><span class="n">key</span><span class="o">][</span><span class="n">-10:</span><span class="o">]</span><span class="p">)</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">avg_time</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">budget</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.1</span><span class="err">:</span>
+<span class="w">            </span><span class="err">#</span><span class="w"> </span><span class="n">估算编译后的时间</span>
+<span class="w">            </span><span class="n">estimated_speedup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.0</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">保守估计2倍加速</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="n">avg_time</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">estimated_speedup</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">budget</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.05</span><span class="err">:</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="k">True</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">False</span>
+</code></pre></div>
+
+<ol start="5">
+<li><strong>基于内存压力的触发</strong></li>
+</ol>
+<p>在内存受限环境下的特殊考虑：</p>
+<div class="codehilite"><pre><span></span><code>内存感知触发：
+class MemoryAwareTrigger:
+    def __init__(self, memory_limit_mb=1024):
+        self.limit = memory_limit_mb
+        self.compiled_size = {}
+
+    def should_compile(self, func, shape):
+        # 估算编译后代码大小
+        estimated_size = self.estimate_code_size(func, shape)
+        current_usage = self.get_current_memory_usage()
+
+        if current_usage + estimated_size &gt; self.limit:
+            # 内存不足，可能需要驱逐其他编译代码
+            if self.can_evict(estimated_size):
+                self.evict_lru(estimated_size)
+                return True
+            return False  # 无法腾出足够空间
+        return True  # 有足够内存
+</code></pre></div>
+
+<ol start="6">
+<li><strong>混合触发策略</strong></li>
+</ol>
+<p>实际系统通常结合多种策略：</p>
+<div class="codehilite"><pre><span></span><code>综合决策系统：
+class HybridTrigger:
+    def __init__(self):
+        self.count_trigger = CountBasedTrigger()
+        self.sampling_trigger = SamplingTrigger()
+        self.latency_trigger = LatencyBasedTrigger()
+        self.memory_trigger = MemoryAwareTrigger()
+
+    def should_compile(self, context):
+        # 权重投票
+        votes = [
+            (0.3, self.count_trigger.vote(context)),
+            (0.2, self.sampling_trigger.vote(context)),
+            (0.3, self.latency_trigger.vote(context)),
+            (0.2, self.memory_trigger.vote(context))
+        ]
+
+        score = sum(weight * vote for weight, vote in votes)
+
+        # 根据系统状态调整阈值
+        threshold = 0.5
+        if context.is_training:
+            threshold = 0.7  # 训练时更保守
+        elif context.is_inference:
+            threshold = 0.3  # 推理时更激进
+
+        return score &gt; threshold
+</code></pre></div>
+
+<h3 id="724">7.2.4 去优化与重编译</h3>
+<p>JIT系统必须处理优化假设失效的情况：</p>
+<ol>
+<li><strong>守护（Guards）机制</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nx">编译时假设</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="nx">Shape</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">,</span><span class="w"> </span><span class="mi">768</span><span class="p">]</span>
+<span class="o">-</span><span class="w"> </span><span class="nx">Dtype</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">float32</span>
+
+<span class="nx">运行时守护</span><span class="err">：</span>
+<span class="k">if</span><span class="w"> </span><span class="nx">shape</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="p">[</span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">,</span><span class="w"> </span><span class="mi">768</span><span class="p">]</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="nx">dtype</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">float32</span><span class="p">:</span>
+<span class="w">    </span><span class="nx">fallback_to_interpreter</span><span class="p">()</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="nx">去优化</span>
+<span class="k">else</span><span class="p">:</span>
+<span class="w">    </span><span class="nx">execute_optimized_code</span><span class="p">()</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>去优化点（Deoptimization Points）</strong></li>
+</ol>
+<p>在优化代码中插入检查点：</p>
+<ul>
+<li>验证优化假设是否成立</li>
+<li>保存必要的状态信息</li>
+<li>支持安全地回退到解释器</li>
+</ul>
+<ol start="3">
+<li><strong>On-Stack Replacement (OSR)</strong></li>
+</ol>
+<p>允许在循环执行过程中切换到优化版本：</p>
+<ul>
+<li>长时间运行的循环可以中途优化</li>
+<li>不需要等待下次函数调用</li>
+<li>提高响应速度</li>
+</ul>
+<h2 id="73-shape">7.3 Shape专门化与重编译策略</h2>
+<h3 id="731-shape">7.3.1 Shape专门化原理</h3>
+<p>Shape专门化是指为特定的张量形状生成优化的代码版本。这种技术特别适合处理虽然动态但倾向于若干固定模式的场景。</p>
+<div class="codehilite"><pre><span></span><code>通用版本 vs 专门化版本：
+
+通用矩阵乘法：
+for i in range(M):
+    for j in range(N):
+        for k in range(K):
+            C[i,j] += A[i,k] * B[k,j]
+
+专门化版本（M=32, K=64, N=128）：
+// 可以完全展开内层循环
+// 优化的内存访问模式
+// SIMD向量化
+</code></pre></div>
+
+<h3 id="732-shape">7.3.2 Shape模式识别</h3>
+<p>在自动驾驶场景中，常见的shape模式：</p>
+<ol>
+<li><strong>离散模式</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>批处理大小：1, 4, 8, 16, 32
+图像分辨率：[640,480], [1280,720], [1920,1080]
+</code></pre></div>
+
+<ol start="2">
+<li><strong>范围模式</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>序列长度：10-100（语音指令）
+目标数量：0-50（检测框）
+点云数量：1000-100000
+</code></pre></div>
+
+<ol start="3">
+<li><strong>关联模式</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>如果 batch_size = 32，则 hidden_size = 256
+如果 batch_size = 1，则 hidden_size = 512
+</code></pre></div>
+
+<h3 id="733">7.3.3 多版本管理策略</h3>
+<ol>
+<li><strong>版本选择树</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>         Root
+          |
+    batch_size?
+      /      \
+    &lt;16      &gt;=16
+    /         \
+seq_len?    seq_len?
+  /  \        /  \
+&lt;50  &gt;=50  &lt;50  &gt;=50
+ V1   V2    V3   V4
+</code></pre></div>
+
+<ol start="2">
+<li><strong>版本淘汰策略</strong></li>
+</ol>
+<ul>
+<li><strong>LRU（最近最少使用）</strong>：淘汰最久未使用的版本</li>
+<li><strong>LFU（最不经常使用）</strong>：淘汰使用频率最低的版本</li>
+<li><strong>成本感知</strong>：考虑编译成本和性能提升的权衡</li>
+</ul>
+<ol start="3">
+<li><strong>渐进式特化</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>阶段1：收集所有shape
+阶段2：聚类分析，识别主要模式
+阶段3：为高频模式生成特化版本
+阶段4：持续监控，动态调整
+</code></pre></div>
+
+<h3 id="734">7.3.4 重编译触发与成本控制</h3>
+<ol>
+<li><strong>重编译触发条件</strong></li>
+</ol>
+<ul>
+<li><strong>新shape出现</strong>：完全没见过的维度组合</li>
+<li><strong>性能退化</strong>：当前版本效率低于阈值</li>
+<li><strong>内存压力</strong>：需要更内存友好的实现</li>
+<li><strong>硬件切换</strong>：从CPU切换到GPU</li>
+</ul>
+<ol start="2">
+<li><strong>编译成本模型</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>收益评估：
+Benefit = (预期执行次数 × 单次性能提升) - 编译开销
+
+决策：
+if Benefit &gt; THRESHOLD:
+    trigger_recompilation()
+else:
+    use_generic_version()
+</code></pre></div>
+
+<ol start="3">
+<li><strong>异步编译</strong></li>
+</ol>
+<p>避免阻塞主执行流：</p>
+<ul>
+<li>后台线程进行编译</li>
+<li>编译完成前使用次优版本</li>
+<li>编译完成后原子切换</li>
+</ul>
+<h2 id="74">7.4 变长序列处理：自然语言理解在自动驾驶中的应用</h2>
+<h3 id="741">7.4.1 自动驾驶中的变长序列场景</h3>
+<p>在自动驾驶系统中，变长序列处理无处不在：</p>
+<ol>
+<li><strong>语音交互系统</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>驾驶员指令：
+&quot;导航到最近的充电站&quot; (8个token)
+&quot;帮我找一个有特斯拉超充、营业到晚上10点、评分4星以上的充电站&quot; (25个token)
+
+系统需要处理：
+
+- 不同长度的语音输入
+- 实时语音识别的流式输入
+- 多轮对话的上下文拼接
+</code></pre></div>
+
+<ol start="2">
+<li><strong>轨迹预测</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>历史轨迹序列：
+车辆A: [(x1,y1,t1), (x2,y2,t2), ..., (xn,yn,tn)]  # n=5-50不等
+行人B: [(x1,y1,t1), (x2,y2,t2), ..., (xm,ym,tm)]  # m=3-20不等
+
+预测挑战：
+
+- 不同对象的历史长度不同
+- 遮挡导致的序列中断
+- 多模态预测的分支数量变化
+</code></pre></div>
+
+<ol start="3">
+<li><strong>地图匹配与路径规划</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>道路网络表示：
+路径1: [节点1, 节点2, ..., 节点k]  # k取决于距离
+路径2: [节点1, 节点3, ..., 节点j]  # j可能不等于k
+
+需要处理：
+
+- 不同长度的候选路径
+- 动态的道路网络图
+- 实时的路况更新序列
+</code></pre></div>
+
+<h3 id="742-padding-vs-packing">7.4.2 Padding vs Packing策略</h3>
+<p>处理变长序列的两种主要策略：</p>
+<ol>
+<li><strong>Padding策略</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>原始序列：
+seq1: [A, B, C]           长度=3
+seq2: [D, E, F, G, H]     长度=5
+seq3: [I, J]              长度=2
+
+Padding后：
+seq1: [A, B, C, PAD, PAD]
+seq2: [D, E, F, G, H]
+seq3: [I, J, PAD, PAD, PAD]
+
+批处理张量: [3, 5, hidden_dim]
+</code></pre></div>
+
+<p>优点：</p>
+<ul>
+<li>规则的张量形状，硬件友好</li>
+<li>简单的索引计算</li>
+<li>良好的缓存局部性</li>
+</ul>
+<p>缺点：</p>
+<ul>
+<li>计算浪费（处理无效的PAD）</li>
+<li>内存浪费（存储PAD）</li>
+<li>极端长度差异时效率很低</li>
+</ul>
+<ol start="2">
+<li><strong>Packing策略</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>序列打包：
+packed_data: [A, B, C, D, E, F, G, H, I, J]
+batch_indices: [0, 0, 0, 1, 1, 1, 1, 1, 2, 2]
+positions: [0, 1, 2, 0, 1, 2, 3, 4, 0, 1]
+
+紧凑存储: [10, hidden_dim]
+</code></pre></div>
+
+<p>优点：</p>
+<ul>
+<li>无计算浪费</li>
+<li>内存效率高</li>
+<li>适合长度差异大的场景</li>
+</ul>
+<p>缺点：</p>
+<ul>
+<li>复杂的索引计算</li>
+<li>可能破坏缓存局部性</li>
+<li>某些操作（如矩阵乘法）需要特殊处理</li>
+</ul>
+<h3 id="743-dynamic-batching">7.4.3 动态批处理（Dynamic Batching）</h3>
+<ol>
+<li><strong>桶化策略（Bucketing）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>长度桶定义：
+Bucket1: 1-10 tokens
+Bucket2: 11-20 tokens  
+Bucket3: 21-50 tokens
+Bucket4: 51-100 tokens
+
+动态分配：
+incoming_sequences → 分类到桶 → 桶内批处理 → 并行执行
+</code></pre></div>
+
+<ol start="2">
+<li><strong>自适应批大小</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>延迟约束下的批处理：
+while True:
+    batch = []
+    deadline = current_time + MAX_LATENCY
+
+    while current_time &lt; deadline and len(batch) &lt; MAX_BATCH:
+        if new_request_available():
+            batch.append(get_request())
+        wait_or_timeout()
+
+    if batch:
+        process_batch(batch)
+</code></pre></div>
+
+<ol start="3">
+<li><strong>序列长度预测</strong></li>
+</ol>
+<p>基于历史模式预测序列长度：</p>
+<ul>
+<li>语音指令通常10-30 tokens</li>
+<li>紧急指令通常更短</li>
+<li>导航查询通常更长</li>
+</ul>
+<p>利用预测优化调度和内存分配。</p>
+<h3 id="744">7.4.4 注意力机制的动态优化</h3>
+<p>Transformer中的注意力计算对序列长度敏感：</p>
+<ol>
+<li><strong>注意力复杂度分析</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">标准注意力</span><span class="o">:</span><span class="w"> </span><span class="n">O</span><span class="o">(</span><span class="n">n²</span><span class="err">·</span><span class="n">d</span><span class="o">)</span>
+<span class="err">其中</span><span class="w"> </span><span class="n">n</span><span class="o">=</span><span class="err">序列长度</span><span class="o">,</span><span class="w"> </span><span class="n">d</span><span class="o">=</span><span class="err">隐藏维度</span>
+
+<span class="err">当</span><span class="n">n变化时</span><span class="err">：</span>
+<span class="n">n</span><span class="o">=</span><span class="mi">10</span><span class="o">:</span><span class="w"> </span><span class="mi">100</span><span class="err">·</span><span class="n">d</span><span class="w"> </span><span class="err">的计算量</span>
+<span class="n">n</span><span class="o">=</span><span class="mi">100</span><span class="o">:</span><span class="w"> </span><span class="mi">10000</span><span class="err">·</span><span class="n">d</span><span class="w"> </span><span class="err">的计算量</span>
+<span class="n">n</span><span class="o">=</span><span class="mi">1000</span><span class="o">:</span><span class="w"> </span><span class="mi">1000000</span><span class="err">·</span><span class="n">d</span><span class="w"> </span><span class="err">的计算量</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>动态选择注意力算法</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>if seq_len &lt; 64:
+    use_standard_attention()  # 简单高效
+elif seq_len &lt; 512:
+    use_flash_attention()     # 内存优化
+else:
+    use_sparse_attention()    # 稀疏模式
+</code></pre></div>
+
+<ol start="3">
+<li><strong>KV Cache管理</strong></li>
+</ol>
+<p>在自回归生成中：</p>
+<div class="codehilite"><pre><span></span><code>缓存策略：
+
+- 固定大小缓存：预分配最大长度
+- 动态增长缓存：按需扩展
+- 滑动窗口缓存：只保留最近k个token
+
+内存布局优化：
+连续存储 vs 分块存储
+行优先 vs 列优先
+</code></pre></div>
+
+<h3 id="745">7.4.5 实时系统的序列处理约束</h3>
+<p>自动驾驶的实时性要求给序列处理带来额外挑战：</p>
+<ol>
+<li><strong>流式处理</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>语音识别流水线：
+音频输入 → 特征提取 → 编码器 → 解码器 → 文本输出
+    ↓           ↓          ↓         ↓
+  10ms        20ms       30ms      40ms
+
+必须在下一帧到达前完成处理
+</code></pre></div>
+
+<ol start="2">
+<li><strong>增量计算</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>轨迹更新：
+时刻t: process([p1, p2, p3])
+时刻t+1: process([p1, p2, p3, p4])
+
+优化：重用t时刻的中间结果
+避免重复计算[p1, p2, p3]部分
+</code></pre></div>
+
+<ol start="3">
+<li><strong>优先级调度</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>紧急度分级：
+优先级1: 碰撞检测相关序列（&lt;10ms）
+优先级2: 路径规划序列（&lt;100ms）
+优先级3: 舒适性优化序列（&lt;1s）
+优先级4: 信息娱乐系统（best effort）
+</code></pre></div>
+
+<h2 id="75">7.5 投机执行支持</h2>
+<h3 id="751-ai">7.5.1 投机执行在AI编译器中的应用</h3>
+<p>投机执行允许系统在完整信息可用前开始计算，特别适合自动驾驶的预测场景：</p>
+<ol>
+<li><strong>多假设预测</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>行人运动预测：
+假设1: 继续直行 → 预计算路径1
+假设2: 转向过马路 → 预计算路径2
+假设3: 停止等待 → 预计算路径3
+
+当获得更多观测后，选择最可能的分支
+</code></pre></div>
+
+<ol start="2">
+<li><strong>投机解码</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>自回归生成的投机：
+主模型: 生成token的同时
+小模型: 快速预测后续k个token
+验证: 主模型验证预测，接受或拒绝
+</code></pre></div>
+
+<h3 id="752">7.5.2 编译器对投机执行的支持</h3>
+<ol>
+<li><strong>分支预测提示</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>if likely(is_highway_scenario):
+    # 编译器优化这个分支
+    process_highway_logic()
+else:
+    process_urban_logic()
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>投机内存分配</strong>
+预分配可能需要的缓冲区，减少运行时开销。</p>
+</li>
+<li>
+<p><strong>计算图的投机展开</strong>
+提前展开可能的计算路径，支持快速切换。</p>
+</li>
+</ol>
+<h2 id="_1">本章小结</h2>
+<p>本章深入探讨了AI编译器处理动态shape和JIT编译的核心技术：</p>
+<h3 id="_2">关键概念回顾</h3>
+<ol>
+<li>
+<p><strong>动态Shape的本质</strong>：运行时才能确定的张量维度，在自动驾驶场景中普遍存在（目标数量、序列长度、点云密度等）</p>
+</li>
+<li>
+<p><strong>JIT编译原理</strong>：通过延迟编译和运行时信息收集，实现更精准的优化决策</p>
+</li>
+<li>
+<p><strong>Shape专门化</strong>：为常见shape模式生成优化版本，平衡通用性和性能</p>
+</li>
+<li>
+<p><strong>变长序列处理</strong>：Padding vs Packing的权衡，动态批处理策略，注意力机制的自适应优化</p>
+</li>
+<li>
+<p><strong>投机执行</strong>：在不确定场景下的预计算策略，特别适合预测任务</p>
+</li>
+</ol>
+<h3 id="_3">核心权衡</h3>
+<ul>
+<li><strong>灵活性 vs 性能</strong>：动态shape提供灵活性但增加优化难度</li>
+<li><strong>编译开销 vs 执行效率</strong>：JIT编译需要平衡编译成本和性能收益</li>
+<li><strong>内存 vs 计算</strong>：Padding浪费计算但规则，Packing节省计算但复杂</li>
+<li><strong>延迟 vs 吞吐量</strong>：动态批处理需要在响应时间和处理效率间平衡</li>
+</ul>
+<h3 id="_4">实践要点</h3>
+<ol>
+<li>收集和分析shape模式，识别高频场景</li>
+<li>实现多层次编译策略，渐进式优化</li>
+<li>设计高效的版本管理和切换机制</li>
+<li>考虑实时系统约束，确保最坏情况下的性能</li>
+<li>利用投机执行提高预测场景的效率</li>
+</ol>
+<h2 id="_5">练习题</h2>
+<h3 id="_6">🟢 基础题</h3>
+<p><strong>练习7.1：Shape推断</strong>
+给定以下计算图，其中N和M是动态维度，推断每个操作后的shape：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">输入</span><span class="o">:</span><span class="w"> </span><span class="n">X</span><span class="o">[</span><span class="n">N</span><span class="o">,</span><span class="w"> </span><span class="mi">768</span><span class="o">]</span>
+<span class="err">操作</span><span class="mi">1</span><span class="o">:</span><span class="w"> </span><span class="n">Linear</span><span class="o">(</span><span class="mi">768</span><span class="o">,</span><span class="w"> </span><span class="mi">512</span><span class="o">)</span><span class="w"> </span>
+<span class="err">操作</span><span class="mi">2</span><span class="o">:</span><span class="w"> </span><span class="n">Reshape</span><span class="o">(-</span><span class="mi">1</span><span class="o">,</span><span class="w"> </span><span class="mi">64</span><span class="o">,</span><span class="w"> </span><span class="mi">8</span><span class="o">)</span>
+<span class="err">操作</span><span class="mi">3</span><span class="o">:</span><span class="w"> </span><span class="n">Transpose</span><span class="o">(</span><span class="mi">1</span><span class="o">,</span><span class="w"> </span><span class="mi">2</span><span class="o">)</span>
+<span class="err">操作</span><span class="mi">4</span><span class="o">:</span><span class="w"> </span><span class="n">MatMul</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="n">Y</span><span class="o">[</span><span class="n">N</span><span class="o">,</span><span class="w"> </span><span class="mi">8</span><span class="o">,</span><span class="w"> </span><span class="mi">32</span><span class="o">]</span>
+</code></pre></div>
+
+<p>💡 提示：考虑维度的约束关系和广播规则</p>
+<details>
+<summary>参考答案</summary>
+<p>操作1后：[N, 512]
+操作2后：[N, 64, 8]（512 = 64 × 8）
+操作3后：[N, 8, 64]（交换维度1和2）
+操作4后：[N, 8, 32]（批矩阵乘法）</p>
+<p>关键点：</p>
+<ul>
+<li>N在整个过程中保持为动态维度</li>
+<li>Reshape的-1表示自动推断该维度</li>
+<li>最后的MatMul要求第一维（N）匹配</li>
+</ul>
+</details>
+<p><strong>练习7.2：JIT触发策略</strong>
+设计一个JIT编译触发策略，考虑以下因素：</p>
+<ul>
+<li>函数执行频率</li>
+<li>输入shape的稳定性</li>
+<li>编译成本（假设编译耗时100ms）</li>
+<li>单次执行时间（平均10ms）</li>
+</ul>
+<p>💡 提示：考虑收益break-even点</p>
+<details>
+<summary>参考答案</summary>
+<p>触发策略：</p>
+<ol>
+<li>执行计数 &gt; 20次（break-even: 100ms/10ms = 10次，留出余量）</li>
+<li>最近10次执行中，shape相同率 &gt; 80%</li>
+<li>预期未来执行次数 &gt; 50（基于历史频率预测）</li>
+</ol>
+<p>决策公式：
+收益 = (执行次数 × 优化后节省时间) - 编译成本
+当收益 &gt; 0 且 shape稳定时触发编译</p>
+</details>
+<h3 id="_7">🟡 进阶题</h3>
+<p><strong>练习7.3：Padding效率分析</strong>
+批处理中有100个序列，长度分布为：</p>
+<ul>
+<li>20个序列长度10</li>
+<li>60个序列长度50</li>
+<li>20个序列长度100</li>
+</ul>
+<p>比较Padding和Packing策略的内存使用和计算效率。</p>
+<p>💡 提示：计算有效计算比例和内存占用</p>
+<details>
+<summary>参考答案</summary>
+<p>Padding策略：</p>
+<ul>
+<li>所有序列pad到100</li>
+<li>总元素：100 × 100 = 10,000</li>
+<li>有效元素：20×10 + 60×50 + 20×100 = 5,200</li>
+<li>效率：52%</li>
+<li>内存连续，硬件友好</li>
+</ul>
+<p>Packing策略：</p>
+<ul>
+<li>总元素：5,200（无浪费）</li>
+<li>效率：100%</li>
+<li>需要额外索引信息（约200个整数）</li>
+<li>内存访问可能不规则</li>
+</ul>
+<p>结论：长度差异大时Packing更优，但需考虑硬件特性</p>
+</details>
+<p><strong>练习7.4：动态批处理优化</strong>
+自动驾驶系统需要处理三类请求：</p>
+<ul>
+<li>紧急制动检测（延迟&lt;5ms，频率高）</li>
+<li>路径规划（延迟&lt;50ms，频率中）</li>
+<li>地图更新（延迟&lt;500ms，频率低）</li>
+</ul>
+<p>设计一个动态批处理策略。</p>
+<p>💡 提示：考虑优先级队列和延迟约束</p>
+<details>
+<summary>参考答案</summary>
+<p>多队列策略：</p>
+<ol>
+<li>紧急队列：批大小1-4，等待时间&lt;2ms</li>
+<li>规划队列：批大小8-16，等待时间&lt;20ms</li>
+<li>更新队列：批大小32-64，等待时间&lt;200ms</li>
+</ol>
+<p>调度逻辑：</p>
+<ul>
+<li>紧急请求立即处理或微批处理</li>
+<li>规划请求累积到8个或等待20ms</li>
+<li>更新请求累积到32个或等待200ms</li>
+<li>GPU资源优先分配给高优先级队列</li>
+</ul>
+<p>自适应调整：</p>
+<ul>
+<li>监控队列长度和延迟</li>
+<li>高负载时减小批大小</li>
+<li>低负载时增加批大小提高吞吐</li>
+</ul>
+</details>
+<h3 id="_8">🔴 挑战题</h3>
+<p><strong>练习7.5：Shape特化的成本模型</strong>
+设计一个成本模型来决定是否为特定shape生成专门化代码。考虑：</p>
+<ul>
+<li>编译时间与shape复杂度的关系</li>
+<li>缓存大小限制（假设100MB）</li>
+<li>shape出现频率的时间局部性</li>
+</ul>
+<p>💡 提示：考虑LRU缓存和编译成本预测</p>
+<details>
+<summary>参考答案</summary>
+<p>成本模型设计：</p>
+<ol>
+<li>
+<p>编译成本预测：
+   - C_compile = α × dims + β × total_size + γ × ops_count
+   - 其中α=10ms, β=0.01ms, γ=5ms</p>
+</li>
+<li>
+<p>收益评估：
+   - Benefit = Σ(frequency[t] × decay^t) × speedup
+   - decay=0.95 考虑时间局部性
+   - speedup基于shape特征估计（如是否对齐、是否2的幂等）</p>
+</li>
+<li>
+<p>缓存管理：
+   - 为每个特化版本计算value = benefit / size
+   - 当缓存满时，淘汰value最低的版本
+   - 保留至少一个通用版本</p>
+</li>
+<li>
+<p>决策算法：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>if expected_benefit &gt; compile_cost × threshold:
+    if cache_space_available():
+        compile_specialized()
+    else:
+        evict_and_compile()
+</code></pre></div>
+
+<ol start="5">
+<li>自适应阈值：
+   - 初始threshold=2.0
+   - 成功特化后降低到1.8
+   - 特化未带来收益时提高到2.2</li>
+</ol>
+</details>
+<p><strong>练习7.6：JIT编译的正确性保证</strong>
+在JIT编译系统中，如何保证动态优化不会破坏程序语义？设计一个验证框架。</p>
+<p>💡 提示：考虑守护条件、状态一致性和回滚机制</p>
+<details>
+<summary>参考答案</summary>
+<p>正确性保证框架：</p>
+<ol>
+<li>
+<p><strong>守护条件设计</strong>：
+   - 类型守护：检查dtype匹配
+   - Shape守护：验证维度假设
+   - 数值守护：检查NaN/Inf
+   - 内存守护：边界检查</p>
+</li>
+<li>
+<p><strong>状态同步点</strong>：
+   - 在优化边界设置检查点
+   - 保存必要的中间状态
+   - 支持精确的状态恢复</p>
+</li>
+<li>
+<p><strong>渐进式验证</strong>：
+   - Level 1：只验证输入输出shape
+   - Level 2：采样验证数值正确性
+   - Level 3：完整对比验证（调试模式）</p>
+</li>
+<li>
+<p><strong>回滚机制</strong>：
+   - 保留解释器版本作为fallback
+   - 检测到违反时立即回滚
+   - 记录失败模式避免重复</p>
+</li>
+<li>
+<p><strong>测试策略</strong>：
+   - 差分测试：对比优化前后结果
+   - 模糊测试：生成边界case
+   - 回归测试：记录历史失败案例</p>
+</li>
+<li>
+<p><strong>监控指标</strong>：
+   - 守护命中率
+   - 回滚频率
+   - 性能退化检测</p>
+</li>
+</ol>
+</details>
+<p><strong>练习7.7：增量JIT编译</strong>
+设计一个增量JIT编译系统，支持在已编译代码基础上增加新的优化，而不需要完全重新编译。</p>
+<p>💡 提示：考虑优化的依赖关系和代码patch机制</p>
+<details>
+<summary>参考答案</summary>
+<p>增量编译系统设计：</p>
+<ol>
+<li><strong>优化分层</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>基础层：基本代码生成
+优化层1：局部优化（常量折叠、死代码消除）
+优化层2：循环优化（展开、向量化）
+优化层3：全局优化（内联、算子融合）
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>依赖追踪</strong>：
+   - 记录每个优化的前置条件
+   - 构建优化依赖图
+   - 支持部分失效和重建</p>
+</li>
+<li>
+<p><strong>代码patch机制</strong>：
+   - 使用跳转表支持热替换
+   - 原子性更新函数指针
+   - 保留多版本用于回滚</p>
+</li>
+<li>
+<p><strong>增量触发</strong>：
+   - 检测性能瓶颈变化
+   - Profile指导的选择性优化
+   - 资源空闲时后台优化</p>
+</li>
+<li>
+<p><strong>版本管理</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>版本树结构：
+v1.0 (基础)
+├── v1.1 (加循环优化)
+│   └── v1.1.1 (加向量化)
+└── v1.2 (加内联)
+    └── v1.2.1 (加融合)
+</code></pre></div>
+
+<ol start="6">
+<li><strong>切换策略</strong>：
+   - 平滑切换：等待安全点
+   - 预热：新版本先小流量测试
+   - 自动回退：性能退化时回到上一版本</li>
+</ol>
+</details>
+<h2 id="_9">常见陷阱与错误</h2>
+<h3 id="1">陷阱1：过度特化</h3>
+<p><strong>问题</strong>：为每个见过的shape都生成特化版本
+<strong>后果</strong>：编译开销爆炸，缓存污染
+<strong>解决</strong>：聚类相似shape，设置特化阈值</p>
+<h3 id="2">陷阱2：忽视编译开销</h3>
+<p><strong>问题</strong>：频繁触发重编译
+<strong>后果</strong>：编译时间超过执行节省
+<strong>解决</strong>：建立成本模型，延迟编译决策</p>
+<h3 id="3">陷阱3：内存泄漏</h3>
+<p><strong>问题</strong>：JIT缓存无限增长
+<strong>后果</strong>：内存耗尽，系统崩溃
+<strong>解决</strong>：实现缓存淘汰策略，监控内存使用</p>
+<h3 id="4shape">陷阱4：错误的shape假设</h3>
+<p><strong>问题</strong>：优化基于错误的shape不变量
+<strong>后果</strong>：计算错误或崩溃
+<strong>解决</strong>：完善的守护机制，保守的假设</p>
+<h3 id="5">陷阱5：并发问题</h3>
+<p><strong>问题</strong>：多线程同时触发编译
+<strong>后果</strong>：重复编译，竞态条件
+<strong>解决</strong>：编译锁，共享缓存，原子操作</p>
+<h3 id="_10">调试技巧</h3>
+<ol>
+<li><strong>Shape日志</strong>：记录所有shape变化，分析模式</li>
+<li><strong>编译追踪</strong>：记录编译决策和耗时</li>
+<li><strong>性能对比</strong>：A/B测试优化效果</li>
+<li><strong>守护统计</strong>：监控守护失败率</li>
+<li><strong>内存剖析</strong>：跟踪缓存和内存使用</li>
+</ol>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter6.html" class="nav-link prev">← 第6章：并行化与调度策略</a><a href="chapter8.html" class="nav-link next">第8章：稀疏计算与压缩技术 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

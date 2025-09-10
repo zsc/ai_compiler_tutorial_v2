@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第2章：计算图表示与抽象</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">AI编译器技术教程：从原理到实践</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：AI编译器概述</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：计算图表示与抽象</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：张量与内存布局</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：图级优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：自动微分与反向传播优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：并行化与调度策略</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：动态Shape与JIT编译</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：稀疏计算与压缩技术</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：内存优化与生命周期管理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：硬件后端与代码生成</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：运行时系统设计</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：性能分析与调试工具</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="2">第2章：计算图表示与抽象</h1>
+<p>计算图是AI编译器的核心抽象，它将复杂的神经网络计算表示为节点和边的有向图结构。本章将深入探讨计算图的表示方法、静态图与动态图的权衡、中间表示(IR)的设计原则，并通过具身智能的实际案例展示这些概念的应用。通过学习本章，你将理解AI编译器如何将高层的模型描述转换为可优化的计算表示，为后续的优化和代码生成奠定基础。</p>
+<h2 id="21">2.1 计算图的基本概念</h2>
+<h3 id="211">2.1.1 什么是计算图</h3>
+<p>计算图是一种数据流图(Dataflow Graph)，用于表示计算过程中数据和操作之间的依赖关系。在AI编译器中，计算图将神经网络的前向传播和反向传播过程表示为一个有向无环图(DAG)或更一般的有向图结构。这种抽象方式起源于数据流架构的思想，但在深度学习时代获得了新的生命力。</p>
+<p>与传统程序的控制流图不同，计算图强调数据的流动而非控制的转移。在计算图中，数据像河流一样从上游节点流向下游节点，每个节点都是一个计算单元，对流经的数据进行变换。这种表示方式天然地暴露了并行性——没有数据依赖关系的节点可以同时执行。</p>
+<p>计算图的核心组成要素：</p>
+<ul>
+<li>
+<p><strong>节点(Node)</strong>：代表操作(Operation)或算子(Operator)，如矩阵乘法、卷积、激活函数等。每个节点封装了特定的计算逻辑，可以是原子操作或复合操作。节点的粒度选择是一个重要的设计决策：粗粒度节点（如整个ResNet块）便于高层优化但限制了底层优化机会；细粒度节点（如单个乘法）提供了最大的优化灵活性但增加了图的复杂度。实践中，AI编译器通常选择中等粒度，如将矩阵乘法作为原子操作。</p>
+</li>
+<li>
+<p><strong>边(Edge)</strong>：代表数据流，即张量(Tensor)在操作之间的传递。边上流动的是多维数组数据，携带了数据的值、形状和类型信息。边不仅仅是简单的连接，它隐含了内存管理的语义：一条边意味着上游节点需要为下游节点保持数据的可用性。在分布式场景下，边还可能跨越设备边界，涉及数据的序列化和网络传输。</p>
+</li>
+<li>
+<p><strong>属性(Attribute)</strong>：节点和边的元信息，如张量形状、数据类型、设备位置、内存布局等。这些属性对于优化和代码生成至关重要。属性系统的设计需要考虑可扩展性——新的硬件可能需要新的属性（如量化参数、稀疏模式）；同时也要考虑属性的传播规则——某些属性可以自动推导，而另一些需要用户显式指定。</p>
+</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>     输入X           权重W
+   [8,768]         [768,2048]
+        |              |
+        v              v
+    [-------MatMul-------]
+              |
+         [8,2048]
+              v
+            偏置B
+          [2048]
+              |
+              v
+         [---Add---]
+              |
+         [8,2048]
+              v
+         [--ReLU--]
+              |
+         [8,2048]
+              v
+           输出Y
+</code></pre></div>
+
+<p>计算图的表示不仅仅是静态的结构，它还隐含了执行的语义：</p>
+<ul>
+<li>
+<p><strong>执行顺序</strong>：通过拓扑排序确定操作的执行顺序。拓扑排序保证了每个节点在其所有前驱节点执行完成后才执行，这是保证计算正确性的基础。然而，拓扑排序并不唯一，不同的排序可能导致不同的内存使用模式和缓存行为。智能的调度器会考虑数据局部性、内存压力等因素来选择最优的执行顺序。</p>
+</li>
+<li>
+<p><strong>并行机会</strong>：无数据依赖的节点可以并行执行。计算图的一个重要价值是显式地暴露了并行性。编译器可以通过分析图结构识别独立的子图，将它们映射到不同的执行单元。在自动驾驶场景中，这意味着可以同时处理多个传感器的数据，或者并行执行多个检测头的计算。</p>
+</li>
+<li>
+<p><strong>内存模式</strong>：生产者-消费者关系决定了内存的分配和释放时机。每条边代表一个数据依赖，也就是一个内存生命周期。通过分析这些生命周期，编译器可以进行内存池化、原地操作等优化。特别是在嵌入式设备上，精确的内存管理可以显著减少峰值内存使用。</p>
+</li>
+</ul>
+<h3 id="212">2.1.2 计算图的层次结构</h3>
+<p>现代AI编译器通常采用多层次的图表示，这种分层架构借鉴了传统编译器的设计思想，但针对张量计算做了专门优化。层次化设计的核心理念是"逐步降低(Progressive Lowering)"——从高层的、抽象的、与硬件无关的表示，逐步转换为低层的、具体的、针对特定硬件优化的表示。</p>
+<p>这种设计哲学解决了AI编译器面临的根本矛盾：一方面，我们希望为用户提供高层的、易用的编程接口；另一方面，我们需要生成高效的、充分利用硬件特性的机器码。通过多层次的IR，我们可以在每个层次上进行最适合的优化，同时保持层次间的清晰分离。</p>
+<ol>
+<li>
+<p><strong>高层图(High-level Graph)</strong>：
+   - 接近用户API的表示，保留了用户的编程抽象。这一层的设计目标是让用户能够用熟悉的概念来表达计算，如"注意力机制"、"批归一化"等。
+   - 包含复杂的复合操作，如BatchNorm、LSTM Cell、Attention Block。这些操作在概念上是原子的，但在实现上可能包含数十个基础运算。保留这些高层操作使得编译器可以进行语义级别的优化。
+   - 携带高层语义信息，便于进行领域特定优化。例如，知道一个操作是BatchNorm而不仅仅是一系列数学运算，编译器可以应用专门的融合模式或数值稳定性技巧。
+   - 支持动态控制流和符号化形状。在这一层，循环的边界可以是符号表达式，条件分支可以依赖运行时值。</p>
+</li>
+<li>
+<p><strong>中层图(Mid-level Graph)</strong>：
+   - 将复合操作分解为基础算子的组合。例如，BatchNorm被分解为均值计算、方差计算、归一化和仿射变换。这种分解暴露了更多的优化机会。
+   - 标准化的算子集合，便于进行通用优化。中层图通常定义一个精心设计的算子集，既不太高层（失去优化机会）也不太低层（过于复杂）。
+   - 开始引入硬件相关的考虑，如数据布局偏好。虽然还不绑定具体硬件，但会考虑目标硬件类别的特性。
+   - 适合进行算子融合、内存优化等变换。这是大多数图级优化发生的地方，如将多个逐元素操作融合为一个kernel。</p>
+</li>
+<li>
+<p><strong>低层图(Low-level Graph)</strong>：
+   - 接近硬件的表示，包含具体的实现细节。在这一层，抽象的"矩阵乘法"变成了具体的循环嵌套和向量指令。
+   - 内存分配、数据布局、并行策略已经确定。每个张量都有确定的内存地址，每个循环都有确定的并行化方案。
+   - 循环嵌套、向量化、分块等底层优化。这些优化直接影响缓存利用率和指令级并行度。
+   - 可以直接映射到目标硬件的指令。低层图基本上是硬件指令的一对一映射，只是保留了一些结构信息便于最后的调度。</p>
+</li>
+</ol>
+<p>这种层次化设计允许在不同抽象层次进行针对性优化：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">高层：</span><span class="n">BatchNorm</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">gamma</span><span class="p">,</span><span class="w"> </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">eps</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">)</span>
+<span class="w">        </span><span class="o">|</span>
+<span class="w">        </span><span class="o">|</span><span class="w"> </span><span class="p">[</span><span class="err">语义保持的降级</span><span class="p">]</span>
+<span class="w">        </span><span class="n">v</span>
+<span class="err">中层：</span><span class="n">mean</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ReduceMean</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">axis</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">])</span>
+<span class="w">      </span><span class="k">var</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ReduceVar</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">axis</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">])</span><span class="w">  </span>
+<span class="w">      </span><span class="n">x_norm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">mean</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nb">sqrt</span><span class="p">(</span><span class="k">var</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">eps</span><span class="p">)</span>
+<span class="w">      </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gamma</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x_norm</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">beta</span>
+<span class="w">        </span><span class="o">|</span>
+<span class="w">        </span><span class="o">|</span><span class="w"> </span><span class="p">[</span><span class="err">循环和内存优化</span><span class="p">]</span>
+<span class="w">        </span><span class="n">v</span>
+<span class="err">低层：</span><span class="k">for</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nb">range</span><span class="p">(</span><span class="n">N</span><span class="p">):</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nb">range</span><span class="p">(</span><span class="n">C</span><span class="p">):</span>
+<span class="w">          </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">sum_sq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">          </span><span class="k">for</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nb">range</span><span class="p">(</span><span class="n">H</span><span class="p">):</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nb">range</span><span class="p">(</span><span class="n">W</span><span class="p">):</span>
+<span class="w">              </span><span class="n">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">load</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="n">n</span><span class="p">,</span><span class="n">c</span><span class="p">,</span><span class="n">h</span><span class="p">,</span><span class="n">w</span><span class="p">])</span>
+<span class="w">              </span><span class="n">sum</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">val</span>
+<span class="w">              </span><span class="n">sum_sq</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">val</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">val</span>
+<span class="w">          </span><span class="n">mean</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">H</span><span class="o">*</span><span class="n">W</span><span class="p">)</span>
+<span class="w">          </span><span class="k">var</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum_sq</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">H</span><span class="o">*</span><span class="n">W</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">mean</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="o">^</span><span class="mi">2</span>
+<span class="w">          </span><span class="c1"># ... normalization and scaling</span>
+</code></pre></div>
+
+<p>每个层次的优化重点不同：</p>
+<ul>
+<li>
+<p><strong>高层优化</strong>：模式匹配、代数简化、算子替换。在这一层，编译器像一个数学家，利用代数性质进行变换。例如，识别连续的转置操作并消除它们，或者将批归一化融入前面的卷积层。这些优化基于对操作语义的深刻理解。</p>
+</li>
+<li>
+<p><strong>中层优化</strong>：算子融合、公共子表达式消除、内存复用。这是编译器的主战场，大部分性能提升来自这一层。算子融合减少了内存带宽需求，公共子表达式消除避免了重复计算，内存复用降低了峰值内存使用。这些优化需要在性能提升和编译时间之间取得平衡。</p>
+</li>
+<li>
+<p><strong>低层优化</strong>：循环优化、向量化、预取、流水线。在这一层，编译器像一个硬件工程师，充分榨取硬件的每一分性能。循环展开增加了指令级并行，向量化利用了SIMD单元，预取隐藏了内存延迟，软件流水线重叠了不同迭代的计算。这些优化高度依赖目标硬件的特性。</p>
+</li>
+</ul>
+<h3 id="213">2.1.3 数据依赖与控制依赖</h3>
+<p>计算图中存在两种主要的依赖关系，它们共同决定了程序的执行语义和优化空间。理解和正确处理这些依赖关系是编译器正确性的基础，也是性能优化的关键。依赖分析不仅影响并行化决策，还影响内存管理、指令调度等多个方面。</p>
+<p><strong>数据依赖(Data Dependency)</strong>：</p>
+<p>数据依赖描述了操作之间通过数据建立的时序关系。在计算图中，如果操作B使用了操作A产生的数据，我们说B数据依赖于A。这种依赖关系形成了一个偏序——某些操作必须在其他操作之前执行，但不相关的操作可以以任意顺序执行。</p>
+<ul>
+<li>
+<p>表示数据的生产者-消费者关系，是最基本的依赖类型。每条边本质上都代表一个数据依赖。在自动驾驶的感知系统中，特征提取必须在目标检测之前完成，这就是一个典型的数据依赖。</p>
+</li>
+<li>
+<p>决定了操作的偏序关系(partial order)，确保计算正确性。违反数据依赖会导致使用未初始化的数据或过早覆盖仍需要的数据。编译器必须严格遵守这些依赖关系。</p>
+</li>
+<li>
+<p>形成依赖链，限制了并行化的程度。最长的依赖链（关键路径）决定了计算的理论最短时间。Amdahl定律告诉我们，即使有无限的并行资源，程序的加速比也受限于串行部分。</p>
+</li>
+<li>
+<p>可以通过依赖分析识别并行机会和内存复用机会。独立的依赖链可以并行执行，而紧密耦合的操作可能共享数据，适合融合以提高缓存利用率。</p>
+</li>
+</ul>
+<p>数据依赖的细分类型：</p>
+<ul>
+<li>
+<p><strong>真依赖(True Dependency, RAW - Read After Write)</strong>：读后写，A产生数据，B消费数据。这是最直观的依赖类型，无法通过简单的变换消除。在神经网络中，前一层的输出被后一层读取就是真依赖。</p>
+</li>
+<li>
+<p><strong>反依赖(Anti-Dependency, WAR - Write After Read)</strong>：写后读，A读取位置X的数据，B写入位置X。这种依赖可以通过重命名或复制来消除。例如，如果我们想原地更新一个张量，必须确保所有读操作完成后才能写入。</p>
+</li>
+<li>
+<p><strong>输出依赖(Output Dependency, WAW - Write After Write)</strong>：写后写，A和B都写入同一位置。通过分配不同的存储位置可以消除这种依赖。在计算图优化中，这常见于临时变量的复用。</p>
+</li>
+</ul>
+<p><strong>控制依赖(Control Dependency)</strong>：</p>
+<p>控制依赖描述了操作的执行与否依赖于某个控制决策的情况。与数据依赖不同，控制依赖不是关于数据的流动，而是关于执行路径的选择。在包含条件分支和循环的程序中，控制依赖决定了哪些操作会被执行。</p>
+<ul>
+<li>
+<p>表示执行流的控制关系，包括条件分支、循环、异常处理。在自动驾驶的决策系统中，"如果检测到行人则减速"就是一个控制依赖——减速操作的执行依赖于行人检测的结果。</p>
+</li>
+<li>
+<p>在动态图中尤为重要，因为执行路径在运行时确定。动态图的灵活性很大程度上来自于对控制流的原生支持。然而，这也给优化带来了挑战，因为编译器无法预知所有可能的执行路径。</p>
+</li>
+<li>
+<p>影响内存管理策略，需要考虑所有可能的执行路径。内存分配必须保守地考虑最坏情况，否则可能导致运行时内存不足。这是静态图相对动态图的一个优势——确定的执行路径允许精确的内存规划。</p>
+</li>
+<li>
+<p>限制了某些优化，如跨分支的代码移动。控制依赖形成了优化的边界，某些变换不能跨越控制流边界，否则可能改变程序语义或引入不必要的计算。</p>
+</li>
+</ul>
+<p>控制依赖的处理策略：</p>
+<div class="codehilite"><pre><span></span><code>if condition:
+    y = expensive_op(x)
+else:
+    y = cheap_op(x)
+z = common_op(y)
+
+优化考虑：
+
+1. 投机执行：预先计算两个分支
+   <span class="k">-</span> 优点：隐藏分支延迟
+   <span class="k">-</span> 缺点：浪费计算资源
+   <span class="k">-</span> 适用：分支预测准确率高的场景
+
+2. 延迟执行：推迟到条件确定
+   <span class="k">-</span> 优点：避免不必要的计算
+   <span class="k">-</span> 缺点：可能增加关键路径长度
+   <span class="k">-</span> 适用：分支开销差异大的场景
+
+3. 部分执行：提取公共子计算
+   <span class="k">-</span> 优点：减少重复计算
+   <span class="k">-</span> 缺点：增加代码复杂度
+   <span class="k">-</span> 适用：分支有大量共同计算的场景
+</code></pre></div>
+
+<p><strong>隐式依赖</strong>：</p>
+<p>除了显式的数据流和控制流依赖，还存在一些不那么明显但同样重要的依赖关系。这些隐式依赖常常是bug的来源，也是性能瓶颈的所在。</p>
+<ul>
+<li>
+<p><strong>内存依赖</strong>：共享内存的读写顺序。当多个操作访问同一块内存时，即使它们之间没有显式的数据传递，也存在依赖关系。这在原地操作和内存复用优化中特别重要。</p>
+</li>
+<li>
+<p><strong>同步依赖</strong>：并行执行时的同步点。在多设备或多线程执行时，某些操作需要等待其他操作完成。这些同步点不仅影响性能，还可能导致死锁。</p>
+</li>
+<li>
+<p><strong>资源依赖</strong>：设备、带宽等资源的竞争。即使两个操作在逻辑上独立，它们可能竞争同一资源（如GPU内存带宽），导致性能下降。资源感知的调度可以缓解这个问题。</p>
+</li>
+</ul>
+<h3 id="214">2.1.4 计算图的属性推导</h3>
+<p>计算图构建过程中的一个关键任务是属性推导(Attribute Inference)，这是一个自底向上和自顶向下相结合的过程。属性推导不仅是为了验证计算的合法性，更是为了收集优化所需的信息。一个强大的属性推导系统可以在编译时发现错误，避免运行时的意外，同时为后续的优化passes提供必要的元数据。</p>
+<p>属性推导的复杂性在于它需要处理部分信息的情况。在构建计算图时，某些属性可能未知（如动态形状），某些属性相互依赖（如设备分配影响内存布局），某些属性有多个合法选择（如数据类型的自动提升）。一个好的推导系统需要优雅地处理这些情况。</p>
+<ol>
+<li><strong>形状推导(Shape Inference)</strong>：</li>
+</ol>
+<p>形状推导是最基础也是最重要的属性推导。知道张量的形状对于内存分配、并行化策略、算子选择都至关重要。现代AI编译器的形状推导系统需要处理越来越复杂的场景。</p>
+<ul>
+<li>
+<p>根据输入形状和操作语义推导输出形状。每个操作都有其形状变换规则，编译器需要实现这些规则。例如，卷积的输出形状取决于输入形状、卷积核大小、步长和填充。</p>
+</li>
+<li>
+<p>处理符号维度和动态形状。在许多应用中，某些维度（如batch size）在编译时未知。编译器需要用符号变量表示这些维度，并维护它们之间的约束关系。</p>
+</li>
+<li>
+<p>验证形状兼容性，早期发现错误。形状不匹配是深度学习中最常见的错误之一。通过静态形状推导，我们可以在运行前就发现这些错误。</p>
+</li>
+<li>
+<p>支持广播语义和形状约束。广播机制让我们可以在不同形状的张量间进行运算，但需要遵循特定规则。编译器需要理解和验证这些规则。</p>
+</li>
+</ul>
+<ol start="2">
+<li><strong>类型推导(Type Inference)</strong>：</li>
+</ol>
+<p>类型推导确保数据类型的一致性和效率。在混合精度训练越来越普及的今天，智能的类型推导可以在保证精度的同时最大化性能。</p>
+<ul>
+<li>
+<p>确定数据类型的传播和转换规则。不同操作对数据类型有不同要求，编译器需要确定何时保持类型、何时转换类型。</p>
+</li>
+<li>
+<p>处理混合精度计算的类型提升。当不同精度的数据相遇时，需要决定提升到哪种精度。这需要在精度损失和性能之间权衡。</p>
+</li>
+<li>
+<p>插入必要的类型转换节点。类型转换不是免费的，需要额外的计算和内存。编译器需要最小化转换次数。</p>
+</li>
+<li>
+<p>优化类型转换的位置以减少开销。同一个类型转换可能在多个位置进行，编译器需要找到最优位置。</p>
+</li>
+</ul>
+<ol start="3">
+<li><strong>设备推导(Device Inference)</strong>：</li>
+</ol>
+<p>在异构计算环境中，决定每个操作在哪个设备上执行是一个关键决策。这不仅影响性能，还影响内存管理和数据传输。</p>
+<ul>
+<li>
+<p>确定操作在哪个计算设备上执行。某些操作可能只能在特定设备上执行，而另一些操作在不同设备上有不同的性能特性。</p>
+</li>
+<li>
+<p>考虑设备亲和性和数据局部性。将相关操作放在同一设备可以减少数据传输。数据的当前位置也影响设备选择。</p>
+</li>
+<li>
+<p>插入必要的数据传输节点。当连续的操作在不同设备上执行时，需要显式的数据传输。这些传输可能成为瓶颈。</p>
+</li>
+<li>
+<p>优化跨设备通信模式。批量传输、异步传输、传输与计算重叠等技术可以隐藏通信开销。</p>
+</li>
+</ul>
+<ol start="4">
+<li><strong>内存推导(Memory Inference)</strong>：</li>
+</ol>
+<p>内存是AI计算的关键瓶颈之一。准确的内存推导可以帮助我们优化内存使用，避免OOM（Out of Memory）错误。</p>
+<ul>
+<li>
+<p>估算每个操作的内存需求。这包括输入、输出和临时缓冲区的大小。对于某些操作（如卷积），临时缓冲区可能很大。</p>
+</li>
+<li>
+<p>确定张量的生命周期。知道每个张量何时创建、何时最后使用，可以帮助我们及时释放内存。</p>
+</li>
+<li>
+<p>识别内存复用机会。生命周期不重叠的张量可以共享内存。这在内存受限的设备上特别重要。</p>
+</li>
+<li>
+<p>生成内存分配计划。决定何时分配、何时释放、如何复用，生成一个高效的内存管理方案。</p>
+</li>
+</ul>
+<p>形状推导的数学表示：
+$$\text{Shape}(Y) = f_{\text{op}}(\text{Shape}(X_1), \text{Shape}(X_2), ..., \text{attrs})$$
+例如，对于矩阵乘法：
+$$\text{Shape}(C) = \text{MatMul}([M, K], [K, N]) = [M, N]$$
+对于带有广播的逐元素操作：
+$$\text{Shape}(C) = \text{Broadcast}(\text{Shape}(A), \text{Shape}(B))$$
+其中广播规则遵循NumPy语义：</p>
+<ol>
+<li>从右向左对齐维度</li>
+<li>维度大小必须相同或其中一个为1</li>
+<li>缺失的维度视为1</li>
+</ol>
+<p>符号形状的处理：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">输入</span><span class="o">:</span><span class="w"> </span><span class="n">x</span><span class="o">.</span><span class="na">shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">[?,</span><span class="w"> </span><span class="mi">224</span><span class="o">,</span><span class="w"> </span><span class="mi">224</span><span class="o">,</span><span class="w"> </span><span class="mi">3</span><span class="o">]</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="o">?</span><span class="err">表示</span><span class="n">batch维度</span>
+<span class="err">卷积</span><span class="o">:</span><span class="w"> </span><span class="n">conv</span><span class="o">.</span><span class="na">weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">[</span><span class="mi">64</span><span class="o">,</span><span class="w"> </span><span class="mi">3</span><span class="o">,</span><span class="w"> </span><span class="mi">3</span><span class="o">,</span><span class="w"> </span><span class="mi">3</span><span class="o">]</span>
+<span class="err">输出</span><span class="o">:</span><span class="w"> </span><span class="n">y</span><span class="o">.</span><span class="na">shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">[?,</span><span class="w"> </span><span class="mi">224</span><span class="o">,</span><span class="w"> </span><span class="mi">224</span><span class="o">,</span><span class="w"> </span><span class="mi">64</span><span class="o">]</span>
+
+<span class="err">约束</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="err">且</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="err">硬件对齐要求</span>
+</code></pre></div>
+
+<h2 id="22-vs">2.2 静态图vs动态图</h2>
+<h3 id="221">2.2.1 静态图的特点</h3>
+<p>静态图(Static Graph)在执行前完整构建整个计算图，这种"定义即编译"的模式带来了独特的优化机会：</p>
+<p><strong>优势</strong>：</p>
+<ul>
+<li><strong>全局优化机会</strong>：编译器可以看到完整的计算流程，进行跨操作的优化</li>
+<li>死代码消除：移除不可达的分支</li>
+<li>常量折叠：预计算常量表达式</li>
+<li>算子融合：将多个操作合并为一个kernel</li>
+<li>
+<p>内存规划：全局视角下的内存池管理</p>
+</li>
+<li>
+<p><strong>内存预分配</strong>：可以精确计算峰值内存需求</p>
+</li>
+<li>静态内存池：避免动态分配的开销</li>
+<li>内存复用：基于生命周期分析的buffer共享</li>
+<li>
+<p>零拷贝优化：规划数据布局避免拷贝</p>
+</li>
+<li>
+<p><strong>编译优化</strong>：可以生成高度优化的机器码</p>
+</li>
+<li>循环展开和向量化</li>
+<li>指令级并行</li>
+<li>
+<p>特化的kernel生成</p>
+</li>
+<li>
+<p><strong>部署友好</strong>：</p>
+</li>
+<li>模型可序列化为自包含的格式</li>
+<li>不依赖源语言运行时</li>
+<li>支持AOT(Ahead-of-Time)编译</li>
+</ul>
+<p><strong>劣势</strong>：</p>
+<ul>
+<li><strong>灵活性受限</strong>：</li>
+<li>难以表达数据依赖的控制流</li>
+<li>不支持递归和动态展开</li>
+<li>
+<p>输入形状必须预先确定或符号化</p>
+</li>
+<li>
+<p><strong>调试困难</strong>：</p>
+</li>
+<li>执行与定义分离，堆栈信息丢失</li>
+<li>中间结果难以检查</li>
+<li>
+<p>错误信息不直观</p>
+</li>
+<li>
+<p><strong>开发效率低</strong>：</p>
+</li>
+<li>需要显式的图构建API</li>
+<li>必须理解延迟执行的语义</li>
+<li>原型开发速度慢</li>
+</ul>
+<p>静态图的编译流程：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">定义阶段：</span>
+<span class="w">  </span><span class="err">用户代码</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">AST构建</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">图构建</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">图验证</span>
+<span class="w">                                    </span><span class="o">|</span>
+<span class="w">                                    </span><span class="n">v</span>
+<span class="w">                              </span><span class="err">形状</span><span class="o">/</span><span class="err">类型推导</span>
+<span class="w">                                    </span><span class="o">|</span>
+<span class="w">                                    </span><span class="n">v</span>
+<span class="err">优化阶段：</span><span class="w">                    </span><span class="err">图优化</span><span class="n">passes</span>
+<span class="w">  </span><span class="err">代数简化</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">算子融合</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">内存优化</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">并行化</span>
+<span class="w">                                    </span><span class="o">|</span>
+<span class="w">                                    </span><span class="n">v</span>
+<span class="err">代码生成：</span><span class="w">                    </span><span class="err">目标代码生成</span>
+<span class="w">  </span><span class="err">设备分配</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">kernel选择</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">代码发射</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">二进制</span>
+
+<span class="err">执行阶段：</span>
+<span class="w">  </span><span class="err">加载模型</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">绑定输入</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">执行计划</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">返回输出</span>
+</code></pre></div>
+
+<h3 id="222">2.2.2 动态图的特点</h3>
+<p>动态图(Dynamic Graph)采用即时构建和执行的模式，每个操作立即执行：</p>
+<p><strong>优势</strong>：</p>
+<ul>
+<li><strong>直观易用</strong>：</li>
+<li>即时执行，所见即所得</li>
+<li>符合命令式编程习惯</li>
+<li>
+<p>支持Python原生控制流</p>
+</li>
+<li>
+<p><strong>调试方便</strong>：</p>
+</li>
+<li>保留完整的调用栈</li>
+<li>可以设置断点和单步执行</li>
+<li>
+<p>中间变量可直接访问</p>
+</li>
+<li>
+<p><strong>灵活控制流</strong>：</p>
+</li>
+<li>原生的if/for/while支持</li>
+<li>递归网络自然表达</li>
+<li>
+<p>动态架构搜索友好</p>
+</li>
+<li>
+<p><strong>快速原型</strong>：</p>
+</li>
+<li>无需编译等待</li>
+<li>交互式开发</li>
+<li>实验迭代快</li>
+</ul>
+<p><strong>劣势</strong>：</p>
+<ul>
+<li><strong>优化受限</strong>：</li>
+<li>只能看到当前操作的局部信息</li>
+<li>难以进行跨操作优化</li>
+<li>
+<p>内存管理保守</p>
+</li>
+<li>
+<p><strong>运行时开销</strong>：</p>
+</li>
+<li>每次执行都有图构建开销</li>
+<li>Python解释器开销</li>
+<li>
+<p>频繁的host-device同步</p>
+</li>
+<li>
+<p><strong>部署挑战</strong>：</p>
+</li>
+<li>需要完整的框架运行时</li>
+<li>模型和代码耦合</li>
+<li>性能不可预测</li>
+</ul>
+<p>动态图的执行模式：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">for</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">data_loader</span><span class="p">:</span>
+<span class="w">    </span><span class="c1"># 每次迭代都会：</span>
+
+<span class="w">    </span><span class="mf">1.</span><span class="w"> </span><span class="err">构建操作节点</span>
+<span class="w">    </span><span class="mf">2.</span><span class="w"> </span><span class="err">检查输入合法性</span>
+<span class="w">    </span><span class="mf">3.</span><span class="w"> </span><span class="err">分配输出内存</span>
+<span class="w">    </span><span class="mf">4.</span><span class="w"> </span><span class="err">调用</span><span class="n">kernel执行</span>
+<span class="w">    </span><span class="mf">5.</span><span class="w"> </span><span class="err">更新梯度</span><span class="n">tape</span>
+<span class="w">    </span><span class="mf">6.</span><span class="w"> </span><span class="err">清理临时对象</span>
+
+<span class="w">    </span><span class="n">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span><span class="w">  </span><span class="c1"># 立即执行</span>
+<span class="w">    </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">criterion</span><span class="p">(</span><span class="n">output</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span>
+<span class="w">    </span><span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span><span class="w">  </span><span class="c1"># 动态构建反向图</span>
+</code></pre></div>
+
+<h3 id="223">2.2.3 混合执行模式</h3>
+<p>现代AI框架趋向于结合静态图和动态图的优势，主要策略包括：</p>
+<ol>
+<li><strong>即时编译(JIT Compilation)</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nv">@torch</span><span class="p">.</span><span class="n">jit</span><span class="p">.</span><span class="n">script</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">PyTorch的JIT装饰器</span>
+<span class="n">def</span><span class="w"> </span><span class="n">optimized_layer</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="n">第一次执行时追踪</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="n">后续执行使用编译版本</span>
+<span class="w">    </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">torch</span><span class="p">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">torch</span><span class="p">.</span><span class="n">relu</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>追踪(Tracing)</strong>：
+   - 记录一次执行的操作序列
+   - 生成对应的静态图
+   - 假设控制流不变</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="gh">#</span> 追踪模式
+traced_model = torch.jit.trace(model, example_input)
+<span class="gh">#</span> 之后可以像静态图一样优化和部署
+</code></pre></div>
+
+<ol start="3">
+<li><strong>符号化执行(Symbolic Execution)</strong>：
+   - 延迟执行直到需要具体值
+   - 构建符号表达式树
+   - 支持符号化的控制流</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">#</span><span class="w"> </span><span class="n">TensorFlow的tf</span><span class="p">.</span><span class="k">function</span>
+<span class="nv">@tf</span><span class="p">.</span><span class="k">function</span>
+<span class="n">def</span><span class="w"> </span><span class="n">dynamic_rnn</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">length</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">tf</span><span class="p">.</span><span class="k">range</span><span class="p">(</span><span class="n">length</span><span class="p">)</span><span class="err">:</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">符号化的循环</span>
+<span class="w">        </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cell</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">x</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>分阶段执行(Staged Execution)</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">#</span><span class="w"> </span><span class="n">JAX的分阶段编程</span>
+<span class="nv">@jax</span><span class="p">.</span><span class="n">jit</span>
+<span class="n">def</span><span class="w"> </span><span class="n">train_step</span><span class="p">(</span><span class="n">params</span><span class="p">,</span><span class="w"> </span><span class="n">batch</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="n">静态编译的训练步骤</span>
+<span class="w">    </span><span class="n">def</span><span class="w"> </span><span class="n">loss_fn</span><span class="p">(</span><span class="n">params</span><span class="p">)</span><span class="err">:</span>
+<span class="w">        </span><span class="err">#</span><span class="w"> </span><span class="n">动态的损失计算</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">compute_loss</span><span class="p">(</span><span class="n">params</span><span class="p">,</span><span class="w"> </span><span class="n">batch</span><span class="p">)</span>
+
+<span class="w">    </span><span class="n">grads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">jax</span><span class="p">.</span><span class="n">grad</span><span class="p">(</span><span class="n">loss_fn</span><span class="p">)(</span><span class="n">params</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">update_params</span><span class="p">(</span><span class="n">params</span><span class="p">,</span><span class="w"> </span><span class="n">grads</span><span class="p">)</span>
+</code></pre></div>
+
+<p>混合模式的实现策略：</p>
+<div class="codehilite"><pre><span></span><code>执行流程：
+
+1. 动态执行并收集trace
+2. 识别热点代码路径（执行次数 &gt; 阈值）
+3. 提取可静态化的子图
+4. 对子图进行编译优化
+5. 缓存编译结果
+6. 后续执行使用编译版本
+
+关键技术：
+
+- Trace缓存：基于输入签名的缓存
+- Guards：检查假设是否仍然成立
+- Bailout：假设失败时回退到解释执行
+- Recompilation：适应新的执行模式
+</code></pre></div>
+
+<h3 id="224">2.2.4 自动驾驶场景的权衡</h3>
+<p>在自动驾驶系统中，不同模块对图表示有不同需求，体现了实际系统的复杂性：</p>
+<p><strong>感知模块（如目标检测）</strong>：</p>
+<ul>
+<li>特点：</li>
+<li>输入尺寸固定（相机分辨率如1920×1080）</li>
+<li>网络结构固定（如YOLOv8）</li>
+<li>延迟要求严格（&lt; 30ms）</li>
+<li>选择：静态图</li>
+<li>原因：</li>
+<li>可以充分优化，达到最佳性能</li>
+<li>确定性的延迟保证</li>
+<li>便于部署到边缘设备</li>
+</ul>
+<p><strong>规划模块（如行为规划）</strong>：</p>
+<ul>
+<li>特点：</li>
+<li>输入数量可变（0-50个周围车辆）</li>
+<li>复杂的条件逻辑（交规、场景判断）</li>
+<li>需要蒙特卡洛树搜索等算法</li>
+<li>选择：动态图或混合模式</li>
+<li>原因：</li>
+<li>灵活处理变化的场景</li>
+<li>复杂控制流的自然表达</li>
+<li>热点路径可以JIT优化</li>
+</ul>
+<p><strong>预测模块（如轨迹预测）</strong>：</p>
+<ul>
+<li>特点：</li>
+<li>序列长度可变（历史轨迹）</li>
+<li>多模态输出（多个可能轨迹）</li>
+<li>注意力机制的动态计算</li>
+<li>选择：混合模式</li>
+<li>原因：</li>
+<li>Encoder可以静态优化</li>
+<li>Decoder需要动态展开</li>
+<li>注意力计算可以特化</li>
+</ul>
+<p><strong>控制模块（如MPC控制器）</strong>：</p>
+<ul>
+<li>特点：</li>
+<li>固定的优化问题结构</li>
+<li>实时性要求极高（&lt; 10ms）</li>
+<li>数值稳定性关键</li>
+<li>选择：静态图 + 自定义kernel</li>
+<li>原因：</li>
+<li>需要极致的性能优化</li>
+<li>固定的矩阵运算模式</li>
+<li>可以手工优化关键路径</li>
+</ul>
+<h2 id="23-ir">2.3 中间表示(IR)设计</h2>
+<h3 id="231-ir">2.3.1 IR的设计目标</h3>
+<p>中间表示是编译器前端和后端的桥梁，其设计需要平衡多个目标：</p>
+<ol>
+<li><strong>表达能力</strong>：能够表示所有必要的操作和控制流</li>
+<li><strong>优化友好</strong>：便于进行各种变换和优化</li>
+<li><strong>可扩展性</strong>：易于添加新操作和新优化</li>
+<li><strong>可移植性</strong>：与具体硬件无关，但能高效映射到硬件</li>
+</ol>
+<h3 id="232-ir">2.3.2 多级IR架构</h3>
+<p>现代AI编译器通常采用多级IR设计：</p>
+<div class="codehilite"><pre><span></span><code>前端语言<span class="w"> </span><span class="ss">(</span><span class="nv">Python</span><span class="o">/</span><span class="nv">C</span><span class="o">++</span><span class="ss">)</span>
+<span class="w">        </span><span class="o">|</span>
+<span class="w">        </span><span class="nv">v</span>
+<span class="w">    </span><span class="nv">Graph</span><span class="w"> </span><span class="nv">IR</span><span class="w"> </span><span class="ss">(</span>高层抽象<span class="ss">)</span>
+<span class="w">        </span><span class="o">|</span>
+<span class="w">        </span><span class="nv">v</span>
+<span class="w">   </span><span class="nv">Tensor</span><span class="w"> </span><span class="nv">IR</span><span class="w"> </span><span class="ss">(</span>张量程序<span class="ss">)</span>
+<span class="w">        </span><span class="o">|</span>
+<span class="w">        </span><span class="nv">v</span>
+<span class="w">    </span><span class="k">Loop</span><span class="w"> </span><span class="nv">IR</span><span class="w"> </span><span class="ss">(</span>循环嵌套<span class="ss">)</span>
+<span class="w">        </span><span class="o">|</span>
+<span class="w">        </span><span class="nv">v</span>
+<span class="w">   </span><span class="nv">Machine</span><span class="w"> </span><span class="nv">IR</span><span class="w"> </span><span class="ss">(</span>机器指令<span class="ss">)</span>
+</code></pre></div>
+
+<p>每一级IR都有其优化重点：</p>
+<ul>
+<li><strong>Graph IR</strong>：算子融合、图替换、常量折叠</li>
+<li><strong>Tensor IR</strong>：张量表达式优化、布局变换</li>
+<li><strong>Loop IR</strong>：循环优化、并行化、向量化</li>
+<li><strong>Machine IR</strong>：指令选择、寄存器分配</li>
+</ul>
+<h3 id="233-ssa">2.3.3 SSA形式与数据流分析</h3>
+<p>许多IR采用静态单赋值(SSA)形式，便于数据流分析：</p>
+<p><strong>SSA的特点</strong>：</p>
+<ul>
+<li>每个变量只被赋值一次</li>
+<li>使用φ(phi)节点处理控制流汇合</li>
+<li>简化了依赖分析和优化</li>
+</ul>
+<p>SSA形式的优势在张量别名分析中尤为明显：</p>
+<div class="codehilite"><pre><span></span><code># 非SSA形式
+x = conv(input)
+x = relu(x)      # x被重新赋值
+y = pool(x)
+
+# SSA形式
+x1 = conv(input)
+x2 = relu(x1)    # 新变量名
+y = pool(x2)
+</code></pre></div>
+
+<h3 id="234">2.3.4 类型系统与形状推导</h3>
+<p>IR的类型系统需要捕获张量的完整信息：</p>
+<div class="codehilite"><pre><span></span><code><span class="nx">TensorType</span><span class="w"> </span><span class="p">:=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">dtype</span><span class="p">:</span><span class="w"> </span><span class="nx">DataType</span><span class="p">,</span><span class="w">      </span><span class="c1">// 数据类型：f32, i8, bf16等</span>
+<span class="w">    </span><span class="nx">shape</span><span class="p">:</span><span class="w"> </span><span class="nx">Shape</span><span class="p">,</span><span class="w">         </span><span class="c1">// 形状：可以包含符号维度</span>
+<span class="w">    </span><span class="nx">layout</span><span class="p">:</span><span class="w"> </span><span class="nx">Layout</span><span class="p">,</span><span class="w">       </span><span class="c1">// 内存布局：NCHW, NHWC等</span>
+<span class="w">    </span><span class="nx">device</span><span class="p">:</span><span class="w"> </span><span class="nx">Device</span><span class="w">        </span><span class="c1">// 设备：CPU, GPU, NPU等</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>形状可以是：</p>
+<ul>
+<li><strong>静态形状</strong>：所有维度都是常量</li>
+<li><strong>动态形状</strong>：包含符号变量的维度</li>
+<li><strong>部分静态</strong>：混合常量和符号维度</li>
+</ul>
+<p>形状推导规则示例（广播）：
+$$\text{broadcast}([M, 1, N], [1, K, N]) = [M, K, N]$$</p>
+<h3 id="235-ir">2.3.5 IR的可扩展性设计</h3>
+<p>可扩展性是IR长期演进的关键：</p>
+<p><strong>操作注册机制</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">OpRegistry</span><span class="w"> </span><span class="err">{</span>
+<span class="w">    </span><span class="nl">name</span><span class="p">:</span><span class="w"> </span><span class="n">string</span>
+<span class="w">    </span><span class="nl">inputs</span><span class="p">:</span><span class="w"> </span><span class="n">List</span><span class="o">[</span><span class="n">TensorType</span><span class="o">]</span>
+<span class="w">    </span><span class="nl">outputs</span><span class="p">:</span><span class="w"> </span><span class="n">List</span><span class="o">[</span><span class="n">TensorType</span><span class="o">]</span>
+<span class="w">    </span><span class="nl">attributes</span><span class="p">:</span><span class="w"> </span><span class="n">Dict</span><span class="o">[</span><span class="n">str, Any</span><span class="o">]</span>
+<span class="w">    </span><span class="nl">shape_fn</span><span class="p">:</span><span class="w"> </span><span class="k">Function</span>
+<span class="w">    </span><span class="nl">lower_fn</span><span class="p">:</span><span class="w"> </span><span class="k">Function</span>
+<span class="err">}</span>
+</code></pre></div>
+
+<p><strong>自定义操作支持</strong>：</p>
+<ul>
+<li>用户定义操作(UDF)</li>
+<li>复合操作分解规则</li>
+<li>硬件特定操作映射</li>
+</ul>
+<h2 id="24">2.4 具身智能案例：机械臂控制的计算图建模</h2>
+<h3 id="241">2.4.1 场景描述</h3>
+<p>考虑一个七自由度机械臂执行抓取任务的场景：</p>
+<ol>
+<li><strong>输入</strong>：RGB-D图像、关节位置、目标位置</li>
+<li><strong>输出</strong>：关节扭矩指令</li>
+<li><strong>约束</strong>：碰撞避免、关节限位、实时性要求(10ms)</li>
+</ol>
+<p>这个系统包含多个计算模块：</p>
+<ul>
+<li>视觉感知：目标检测与位姿估计</li>
+<li>运动规划：逆运动学与轨迹生成</li>
+<li>控制器：PID或模型预测控制</li>
+</ul>
+<h3 id="242">2.4.2 混合计算图设计</h3>
+<p>机械臂控制系统展现了静态图和动态图混合的必要性：</p>
+<p><strong>静态部分（感知网络）</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">RGB图像</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">CNN特征提取</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">目标检测</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">位姿估计</span>
+<span class="err">深度图像</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">点云生成</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">配准</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="err">障碍物地图</span>
+</code></pre></div>
+
+<p><strong>动态部分（规划与控制）</strong>：</p>
+<div class="codehilite"><pre><span></span><code>while not reached_target:
+    if obstacle_detected:
+        path = replan_trajectory()
+    else:
+        path = interpolate_path()
+
+    torques = compute_control(path, current_state)
+    apply_torques(torques)
+</code></pre></div>
+
+<h3 id="243">2.4.3 实时性约束的表达</h3>
+<p>在IR中表达实时性约束：</p>
+<div class="codehilite"><pre><span></span><code><span class="nv">@deadline</span><span class="p">(</span><span class="mi">10</span><span class="n">ms</span><span class="p">)</span>
+<span class="nv">@priority</span><span class="p">(</span><span class="n">high</span><span class="p">)</span>
+<span class="n">def</span><span class="w"> </span><span class="n">control_loop</span><span class="p">()</span><span class="err">:</span>
+<span class="w">    </span><span class="n">perception</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">perception_net</span><span class="p">(</span><span class="nc">image</span><span class="p">)</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">预编译的静态图</span><span class="err">，</span><span class="mi">3</span><span class="n">ms</span>
+<span class="w">    </span><span class="k">plan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">motion_planner</span><span class="p">(</span><span class="n">perception</span><span class="p">)</span><span class="w">   </span><span class="err">#</span><span class="w"> </span><span class="n">动态图</span><span class="err">，</span><span class="n">变长计算</span>
+<span class="w">    </span><span class="n">control</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">controller</span><span class="p">(</span><span class="k">plan</span><span class="p">)</span><span class="w">          </span><span class="err">#</span><span class="w"> </span><span class="n">静态图</span><span class="err">，</span><span class="mi">1</span><span class="n">ms</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">control</span>
+</code></pre></div>
+
+<p>编译器需要：</p>
+<ol>
+<li><strong>时间预算分配</strong>：为每个子图分配时间预算</li>
+<li><strong>优先级调度</strong>：确保关键路径优先执行</li>
+<li><strong>降级策略</strong>：超时时使用简化算法</li>
+</ol>
+<h3 id="244">2.4.4 变长输入的处理</h3>
+<p>机械臂需要处理变长输入（如不同数量的障碍物）：</p>
+<p><strong>填充(Padding)策略</strong>：</p>
+<div class="codehilite"><pre><span></span><code>obstacles = pad_to_max(detected_obstacles, MAX_OBSTACLES)
+mask = create_mask(num_actual_obstacles)
+distances = compute_distances(obstacles, mask)
+</code></pre></div>
+
+<p><strong>动态批处理策略</strong>：</p>
+<div class="codehilite"><pre><span></span><code>for obstacle in detected_obstacles:
+    distance = compute_distance(obstacle)
+    if distance &lt; threshold:
+        avoidance_forces.append(compute_force(obstacle))
+</code></pre></div>
+
+<p><strong>稀疏表示策略</strong>：</p>
+<div class="codehilite"><pre><span></span><code>sparse_obstacles = to_sparse(obstacle_map)
+collisions = sparse_collision_check(trajectory, sparse_obstacles)
+</code></pre></div>
+
+<h3 id="245">2.4.5 计算图的分区与调度</h3>
+<p>针对机械臂的异构计算资源：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">设备分配：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">GPU</span><span class="o">:</span><span class="w"> </span><span class="err">视觉感知网络（高并行度）</span>
+<span class="o">-</span><span class="w"> </span><span class="n">CPU</span><span class="o">:</span><span class="w"> </span><span class="err">运动规划（复杂逻辑）</span>
+<span class="o">-</span><span class="w"> </span><span class="n">FPGA</span><span class="o">:</span><span class="w"> </span><span class="err">控制器（低延迟）</span>
+
+<span class="err">数据流：</span>
+<span class="n">GPU</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">CPU</span><span class="o">:</span><span class="w"> </span><span class="err">目标位置、障碍物信息（每帧</span><span class="mi">30</span><span class="n">Hz</span><span class="err">）</span>
+<span class="n">CPU</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">FPGA</span><span class="o">:</span><span class="w"> </span><span class="err">轨迹点（每</span><span class="mi">10</span><span class="n">ms</span><span class="err">）</span>
+<span class="n">FPGA</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Actuator</span><span class="o">:</span><span class="w"> </span><span class="err">控制信号（每</span><span class="mi">1</span><span class="n">ms</span><span class="err">）</span>
+</code></pre></div>
+
+<p>编译器优化策略：</p>
+<ol>
+<li><strong>流水线并行</strong>：感知、规划、控制三级流水线</li>
+<li><strong>数据预取</strong>：提前准备下一帧数据</li>
+<li><strong>增量计算</strong>：只更新变化的部分</li>
+</ol>
+<h2 id="25">2.5 本章小结</h2>
+<p>本章深入探讨了AI编译器中计算图的表示与抽象：</p>
+<p><strong>核心概念</strong>：</p>
+<ul>
+<li>计算图是AI编译器的基础抽象，包含节点（操作）、边（数据流）和属性</li>
+<li>多层次IR设计允许在不同抽象层次进行优化</li>
+<li>SSA形式简化了数据流分析和优化</li>
+</ul>
+<p><strong>关键权衡</strong>：</p>
+<ul>
+<li>静态图提供全局优化机会但缺乏灵活性</li>
+<li>动态图直观灵活但优化受限</li>
+<li>混合模式结合两者优势成为趋势</li>
+</ul>
+<p><strong>设计原则</strong>：</p>
+<ul>
+<li>IR需要平衡表达能力、优化友好性、可扩展性和可移植性</li>
+<li>类型系统需要完整捕获张量信息</li>
+<li>形状推导是构建和优化的基础</li>
+</ul>
+<p><strong>实践洞察</strong>：</p>
+<ul>
+<li>具身智能场景需要混合静态和动态计算</li>
+<li>实时性约束需要在IR中显式表达</li>
+<li>变长输入需要灵活的处理策略</li>
+</ul>
+<h2 id="26">2.6 常见陷阱与错误</h2>
+<h3 id="1">陷阱1：过早固定图结构</h3>
+<p><strong>问题</strong>：在开发早期就采用纯静态图，限制了后续的灵活性
+<strong>解决</strong>：先用动态图快速迭代，性能瓶颈处再静态化</p>
+<h3 id="2_1">陷阱2：忽视内存别名</h3>
+<p><strong>问题</strong>：错误的别名分析导致in-place操作破坏数据
+<strong>解决</strong>：采用SSA形式，显式跟踪张量生命周期</p>
+<h3 id="3">陷阱3：形状推导的符号维度处理</h3>
+<p><strong>问题</strong>：符号维度的约束传播不完整
+<strong>解决</strong>：建立完整的约束系统，使用SMT求解器验证</p>
+<h3 id="4">陷阱4：控制流与数据流混淆</h3>
+<p><strong>问题</strong>：将控制依赖当作数据依赖，导致错误的并行化
+<strong>解决</strong>：明确区分两种依赖，使用不同的边类型</p>
+<h3 id="5ir">陷阱5：IR层次选择不当</h3>
+<p><strong>问题</strong>：在错误的IR层次进行优化，效果不佳
+<strong>解决</strong>：理解每层IR的优化时机，遵循分层优化原则</p>
+<h3 id="6">陷阱6：动态图的性能退化</h3>
+<p><strong>问题</strong>：动态图中的热点路径没有被优化
+<strong>解决</strong>：实现追踪和JIT机制，自动识别和优化热点</p>
+<h2 id="27">2.7 练习题</h2>
+<h3 id="21_1">🟢 练习2.1：计算图构建</h3>
+<p>给定如下神经网络层：<code>y = ReLU(BatchNorm(Conv2d(x, w) + b))</code>，画出对应的计算图，标注每个节点的操作类型和边的数据类型。</p>
+<p><strong>💡 提示</strong>：注意BatchNorm包含多个子操作（均值、方差、归一化、缩放、偏移）</p>
+<details>
+<summary>📝 参考答案</summary>
+<p>计算图结构：</p>
+<div class="codehilite"><pre><span></span><code>        x           w
+        |           |
+        v           v
+    [----Conv2d----]
+           |
+           v
+           b
+           |
+           v
+       [--Add--]
+           |
+           v
+    [--BatchNorm--]
+      /    |    \
+    Mean  Var  Scale/Shift
+      \    |    /
+    [--Normalize--]
+           |
+           v
+       [--ReLU--]
+           |
+           v
+           y
+</code></pre></div>
+
+<p>节点类型：</p>
+<ul>
+<li>Conv2d: 卷积操作</li>
+<li>Add: 逐元素加法</li>
+<li>BatchNorm: 复合操作（可进一步分解）</li>
+<li>ReLU: 激活函数</li>
+</ul>
+<p>边的数据类型：</p>
+<ul>
+<li>x: [N, C_in, H, W]</li>
+<li>w: [C_out, C_in, K, K]</li>
+<li>b: [C_out]</li>
+<li>Conv2d输出: [N, C_out, H', W']</li>
+<li>最终输出y: [N, C_out, H', W']</li>
+</ul>
+</details>
+<h3 id="22vs">🟢 练习2.2：静态图vs动态图选择</h3>
+<p>对于以下场景，分析应该选择静态图、动态图还是混合模式，并说明理由：</p>
+<ol>
+<li>实时视频流的目标跟踪</li>
+<li>自然语言的序列到序列翻译</li>
+<li>固定大小图像的分类</li>
+<li>强化学习的策略网络</li>
+</ol>
+<p><strong>💡 提示</strong>：考虑输入形状、控制流复杂度、性能要求</p>
+<details>
+<summary>📝 参考答案</summary>
+<ol>
+<li>
+<p><strong>实时视频流的目标跟踪</strong>：静态图或混合模式
+   - 输入形状固定（视频分辨率）
+   - 性能要求高（实时性）
+   - 可能需要动态的跟踪逻辑</p>
+</li>
+<li>
+<p><strong>序列到序列翻译</strong>：动态图或混合模式
+   - 输入长度可变
+   - 需要条件解码（beam search）
+   - 注意力机制的动态计算</p>
+</li>
+<li>
+<p><strong>固定大小图像分类</strong>：静态图
+   - 输入形状完全固定
+   - 无控制流
+   - 可以最大程度优化</p>
+</li>
+<li>
+<p><strong>强化学习策略网络</strong>：动态图
+   - 需要与环境交互
+   - 探索策略可能变化
+   - 需要在线更新</p>
+</li>
+</ol>
+</details>
+<h3 id="23">🟡 练习2.3：形状推导</h3>
+<p>实现一个简化的形状推导系统，处理以下操作的形状传播：</p>
+<ul>
+<li>MatMul: [M, K] × [K, N] → [M, N]</li>
+<li>Reshape: [A, B, C] → [A*B, C]</li>
+<li>Broadcast: 根据NumPy广播规则</li>
+</ul>
+<p>考虑符号维度（如batch_size = ?）的情况。</p>
+<p><strong>💡 提示</strong>：使用符号表达式表示未知维度，建立约束方程</p>
+<details>
+<summary>📝 参考答案</summary>
+<p>形状推导系统的核心设计：</p>
+<ol>
+<li>
+<p><strong>符号维度表示</strong>：
+   - 使用符号变量：<code>Sym(name)</code>
+   - 常量维度：<code>Const(value)</code>
+   - 表达式：<code>Mul(Sym('M'), Const(2))</code></p>
+</li>
+<li>
+<p><strong>约束收集</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>MatMul约束：
+
+- input1.shape[-1] == input2.shape[0]
+- output.shape = [input1.shape[0], input2.shape[1]]
+
+Reshape约束：
+
+- prod(input.shape) == prod(output.shape)
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p><strong>广播规则</strong>：
+   - 从右向左对齐维度
+   - 1可以广播到任意大小
+   - 相同大小可以匹配
+   - 不兼容则报错</p>
+</li>
+<li>
+<p><strong>约束求解</strong>：
+   - 收集所有等式约束
+   - 使用统一化(unification)算法
+   - 检查约束一致性</p>
+</li>
+</ol>
+</details>
+<h3 id="24ssa">🟡 练习2.4：SSA转换</h3>
+<p>将以下计算序列转换为SSA形式，并分析哪些操作可以原地执行：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">x</span> <span class="o">=</span> <span class="nb">input</span><span class="p">()</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">conv</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">w1</span><span class="p">)</span>
+<span class="n">y</span> <span class="o">=</span> <span class="n">relu</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">pool</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+<span class="n">z</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">y</span>
+<span class="n">output</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>💡 提示</strong>：跟踪每个变量的生命周期，判断何时可以复用内存</p>
+<details>
+<summary>📝 参考答案</summary>
+<p>SSA形式：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">x0</span> <span class="o">=</span> <span class="nb">input</span><span class="p">()</span>
+<span class="n">x1</span> <span class="o">=</span> <span class="n">conv</span><span class="p">(</span><span class="n">x0</span><span class="p">,</span> <span class="n">w1</span><span class="p">)</span>
+<span class="n">y0</span> <span class="o">=</span> <span class="n">relu</span><span class="p">(</span><span class="n">x1</span><span class="p">)</span>
+<span class="n">x2</span> <span class="o">=</span> <span class="n">pool</span><span class="p">(</span><span class="n">y0</span><span class="p">)</span>
+<span class="n">z0</span> <span class="o">=</span> <span class="n">x2</span> <span class="o">+</span> <span class="n">y0</span>
+<span class="n">output</span><span class="p">(</span><span class="n">z0</span><span class="p">)</span>
+</code></pre></div>
+
+<p>生命周期分析：</p>
+<ul>
+<li>x0: input后即可释放（被x1消费）</li>
+<li>x1: relu后可释放（被y0消费）</li>
+<li>y0: 需要保留到加法操作</li>
+<li>x2: 需要保留到加法操作</li>
+<li>z0: output后释放</li>
+</ul>
+<p>原地操作机会：</p>
+<ul>
+<li>conv可以覆盖x0的内存（如果尺寸兼容）</li>
+<li>relu可以原地执行（x1 → y0）</li>
+<li>pool不能原地（y0还需要用于加法）</li>
+<li>加法结果z0需要新内存</li>
+</ul>
+</details>
+<h3 id="25jit">🔴 练习2.5：JIT编译策略</h3>
+<p>设计一个JIT编译策略，用于识别和优化动态图中的热点路径。考虑：</p>
+<ol>
+<li>如何识别热点路径？</li>
+<li>何时触发编译？</li>
+<li>如何处理输入形状变化？</li>
+<li>编译缓存如何管理？</li>
+</ol>
+<p><strong>💡 提示</strong>：考虑追踪(tracing)、计数器、形状特化等技术</p>
+<details>
+<summary>📝 参考答案</summary>
+<p>JIT编译策略设计：</p>
+<ol>
+<li>
+<p><strong>热点识别</strong>：
+   - 执行计数器：每个子图维护执行次数
+   - 时间profiling：记录执行时间占比
+   - 模式匹配：识别重复的计算模式
+   - 阈值：执行次数&gt;100或时间占比&gt;10%</p>
+</li>
+<li>
+<p><strong>编译触发时机</strong>：
+   - 达到热点阈值时异步编译
+   - 空闲时预编译可能的路径
+   - 第一次执行时的快速路径检测</p>
+</li>
+<li>
+<p><strong>形状变化处理</strong>：
+   - 形状特化：为常见形状生成特化版本
+   - 形状类别：将形状分组（小/中/大）
+   - 动态形状：保留符号维度，运行时绑定
+   - 重编译：形状变化超过阈值时重新编译</p>
+</li>
+<li>
+<p><strong>缓存管理</strong>：
+   - LRU缓存：限制编译代码总大小
+   - 形状签名：(形状,设备,精度)作为key
+   - 版本控制：模型更新时invalidate
+   - 预热：从持久化存储加载常用编译结果</p>
+</li>
+<li>
+<p><strong>自适应策略</strong>：
+   - 监控编译收益vs开销
+   - 动态调整编译阈值
+   - 根据内存压力调整缓存大小</p>
+</li>
+</ol>
+</details>
+<h3 id="26_1">🔴 练习2.6：混合精度图变换</h3>
+<p>设计一个图变换算法，将FP32计算图转换为混合精度（FP16/FP32）计算图。需要考虑：</p>
+<ol>
+<li>哪些操作适合FP16？</li>
+<li>如何插入必要的类型转换？</li>
+<li>如何保证数值稳定性？</li>
+</ol>
+<p><strong>💡 提示</strong>：某些操作（如损失计算）需要保持FP32精度</p>
+<details>
+<summary>📝 参考答案</summary>
+<p>混合精度转换算法：</p>
+<ol>
+<li>
+<p><strong>操作分类</strong>：
+   - FP16安全：Conv, MatMul, ReLU（计算密集）
+   - FP32必需：Loss, BatchNorm统计, Adam更新
+   - 条件转换：根据数值范围决定</p>
+</li>
+<li>
+<p><strong>转换规则</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>白名单操作 → FP16
+黑名单操作 → FP32
+灰名单操作 → 动态决策
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p><strong>类型转换插入</strong>：
+   - 前向转换：FP32→FP16在白名单操作前
+   - 后向转换：FP16→FP32在黑名单操作前
+   - 最小化转换：合并相邻的转换</p>
+</li>
+<li>
+<p><strong>数值稳定性保证</strong>：
+   - Loss scaling：梯度放大2^16避免下溢
+   - 动态范围检查：监控激活值范围
+   - 主权重保持FP32：更新在FP32进行</p>
+</li>
+<li>
+<p><strong>优化策略</strong>：
+   - 转换融合：与其他操作融合减少开销
+   - 张量复用：避免额外内存分配
+   - 批量转换：多个小张量合并转换</p>
+</li>
+</ol>
+</details>
+<h3 id="27_1">🟢 练习2.7：计算图可视化</h3>
+<p>设计一个计算图的文本可视化方案，要求：</p>
+<ol>
+<li>显示节点类型和连接关系</li>
+<li>标注张量形状</li>
+<li>区分前向和反向边</li>
+</ol>
+<p><strong>💡 提示</strong>：使用ASCII art或简化的DOT语言</p>
+<details>
+<summary>📝 参考答案</summary>
+<p>文本可视化方案：</p>
+<div class="codehilite"><pre><span></span><code><span class="o">===</span><span class="w"> </span><span class="n">计算图结构</span><span class="w"> </span><span class="o">===</span>
+<span class="o">[</span><span class="n">Input:x</span><span class="o">]</span><span class="w"> </span><span class="p">(</span><span class="n">shape</span><span class="o">=[</span><span class="n">8,3,224,224</span><span class="o">]</span><span class="p">)</span>
+<span class="w">    </span><span class="o">|</span>
+<span class="w">    </span><span class="n">v</span>
+<span class="o">[</span><span class="n">Conv2d:conv1</span><span class="o">]</span><span class="w"> </span><span class="p">(</span><span class="n">weight</span><span class="o">=[</span><span class="n">64,3,7,7</span><span class="o">]</span><span class="p">)</span>
+<span class="w">    </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">shape</span><span class="o">=[</span><span class="n">8,64,112,112</span><span class="o">]</span><span class="p">)</span>
+<span class="w">    </span><span class="n">v</span>
+<span class="o">[</span><span class="n">ReLU:relu1</span><span class="o">]</span>
+<span class="w">    </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">shape</span><span class="o">=[</span><span class="n">8,64,112,112</span><span class="o">]</span><span class="p">)</span>
+<span class="w">    </span><span class="n">v</span>
+<span class="o">[</span><span class="n">MaxPool2d:pool1</span><span class="o">]</span><span class="w"> </span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="mi">3</span><span class="n">x3</span><span class="p">)</span>
+<span class="w">    </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">shape</span><span class="o">=[</span><span class="n">8,64,56,56</span><span class="o">]</span><span class="p">)</span>
+<span class="w">    </span><span class="n">v</span>
+<span class="o">[</span><span class="n">Output:y</span><span class="o">]</span>
+
+<span class="o">===</span><span class="w"> </span><span class="n">反向传播路径</span><span class="w"> </span><span class="o">===</span>
+<span class="o">[</span><span class="n">Loss:grad_output</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;---</span><span class="w"> </span><span class="o">[</span><span class="n">Output:y</span><span class="o">]</span>
+<span class="w">    </span><span class="o">^</span>
+<span class="w">    </span><span class="o">|</span>
+<span class="o">[</span><span class="n">MaxPool2d_backward</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;---</span><span class="w"> </span><span class="o">[</span><span class="n">MaxPool2d:pool1</span><span class="o">]</span>
+<span class="w">    </span><span class="o">^</span>
+<span class="w">    </span><span class="o">|</span>
+<span class="o">[</span><span class="n">ReLU_backward</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;---</span><span class="w"> </span><span class="o">[</span><span class="n">ReLU:relu1</span><span class="o">]</span>
+<span class="w">    </span><span class="o">^</span>
+<span class="w">    </span><span class="o">|</span>
+<span class="o">[</span><span class="n">Conv2d_backward</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;---</span><span class="w"> </span><span class="o">[</span><span class="n">Conv2d:conv1</span><span class="o">]</span>
+<span class="w">    </span><span class="o">^</span>
+<span class="w">    </span><span class="o">|</span>
+<span class="o">[</span><span class="n">Input:grad_x</span><span class="o">]</span>
+</code></pre></div>
+
+<p>特点：</p>
+<ul>
+<li>节点格式：[类型:名称]</li>
+<li>形状标注：(shape=[...])</li>
+<li>前向边：实线 |</li>
+<li>反向边：虚线 ^</li>
+<li>属性显示：关键参数</li>
+</ul>
+</details>
+<h3 id="28">🟡 练习2.8：设备分配优化</h3>
+<p>给定一个包含10个操作的计算图和2个GPU，设计一个设备分配策略，最小化：</p>
+<ol>
+<li>设备间数据传输</li>
+<li>计算负载不均衡</li>
+<li>总执行时间</li>
+</ol>
+<p><strong>💡 提示</strong>：这是一个图分割(graph partitioning)问题，考虑使用启发式算法</p>
+<details>
+<summary>📝 参考答案</summary>
+<p>设备分配策略：</p>
+<ol>
+<li>
+<p><strong>成本模型</strong>：
+   - 计算成本：每个操作在不同设备的执行时间
+   - 传输成本：跨设备边的数据传输时间
+   - 内存成本：每个设备的内存使用</p>
+</li>
+<li>
+<p><strong>分割算法</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>初始化：随机分配或基于拓扑排序
+迭代优化：
+<span class="k">for</span><span class="w"> </span><span class="nv">node</span><span class="w"> </span><span class="nv">in</span><span class="w"> </span><span class="nv">graph</span>:
+<span class="w">    </span>计算<span class="nv">node</span>在每个设备的总成本
+<span class="w">    </span>成本<span class="w"> </span><span class="o">=</span><span class="w"> </span>计算成本<span class="w"> </span><span class="o">+</span><span class="w"> </span>传输成本
+<span class="w">    </span>将<span class="nv">node</span>分配到成本最小的设备
+直到收敛或达到迭代上限
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p><strong>负载均衡</strong>：
+   - 统计每个设备的总计算时间
+   - 如果不均衡度&gt;阈值，迁移边界节点
+   - 考虑关键路径，优先均衡瓶颈</p>
+</li>
+<li>
+<p><strong>优化技巧</strong>：
+   - 操作聚类：将强连接的操作分组
+   - 数据复制：热点数据在多设备复制
+   - 流水线：重叠计算和通信</p>
+</li>
+<li>
+<p><strong>实际考虑</strong>：
+   - 某些操作只能在特定设备运行
+   - 内存限制可能强制分割
+   - 通信拓扑影响传输成本</p>
+</li>
+</ol>
+</details>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter1.html" class="nav-link prev">← 第1章：AI编译器概述</a><a href="chapter3.html" class="nav-link next">第3章：张量与内存布局 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>
